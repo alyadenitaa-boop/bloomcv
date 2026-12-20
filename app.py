@@ -6,19 +6,15 @@ from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import (
-    SimpleDocTemplate,
-    Paragraph,
-    Spacer,
-    HRFlowable
-)
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
+
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 
 
-# ==========================================================
-# BLOOMCV CONFIGURATION
-# ==========================================================
+# =====================================================
+# CONFIGURATION
+# =====================================================
 
 st.set_page_config(
     page_title="BloomCV | Build Your Future",
@@ -29,26 +25,21 @@ st.set_page_config(
 
 NAVY = "#24476B"
 BLUE = "#638DB8"
-SOFT_BLUE = "#A9C8E8"
 POWDER = "#DCEAF7"
 ICE = "#F2F7FC"
 TEXT = "#475467"
 
-
-# ==========================================================
-# SESSION STATE
-# ==========================================================
-
 if "page" not in st.session_state:
     st.session_state.page = "home"
+
 
 def navigate(page):
     st.session_state.page = page
 
 
-# ==========================================================
+# =====================================================
 # GLOBAL CSS
-# ==========================================================
+# =====================================================
 
 st.html("""
 <style>
@@ -69,9 +60,11 @@ st.html("""
 
 .block-container {
     max-width: 1200px;
-    padding-top: 0.5rem;
+    padding-top: .5rem;
     padding-bottom: 3rem;
 }
+
+/* BRAND */
 
 .brand {
     color: #24476B;
@@ -80,12 +73,18 @@ st.html("""
     letter-spacing: -1.3px;
 }
 
+/* HERO */
+
 .hero {
     background: linear-gradient(135deg, #F2F7FC, #DCEAF7);
     border: 1px solid #DCEAF7;
     border-radius: 24px;
     padding: 42px 34px;
     min-height: 345px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
 }
 
 .eyebrow {
@@ -113,11 +112,14 @@ st.html("""
     line-height: 1.9;
 }
 
+/* CV MOCKUP */
+
 .cv-frame {
     background: #F2F7FC;
     border: 1px solid #DCEAF7;
     border-radius: 22px;
     padding: 20px;
+    box-sizing: border-box;
 }
 
 .cv-paper {
@@ -150,13 +152,7 @@ st.html("""
     margin-top: 8px;
 }
 
-.cv-caption {
-    color: #638DB8;
-    text-align: center;
-    font-size: 10px;
-    font-weight: 700;
-    margin-top: 13px;
-}
+/* SECTION HEADINGS */
 
 .section-title {
     color: #24476B;
@@ -175,42 +171,71 @@ st.html("""
     margin-bottom: 28px;
 }
 
+/* FEATURE CARDS - EQUAL SIZE */
+
 .feature-card {
     background: #F2F7FC;
-    border: 1px solid #E4EEF8;
-    border-radius: 16px;
-    padding: 22px;
-    min-height: 175px;
-    height: 100%;
+    border: 1px solid #E0EBF7;
+    border-radius: 17px;
+    padding: 25px;
+    height: 230px;
+    min-height: 230px;
+    max-height: 230px;
+    width: 100%;
+    box-sizing: border-box;
+
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+
+    overflow: hidden;
 }
 
 .feature-icon {
-    font-size: 26px;
+    font-size: 27px;
+    line-height: 1;
+    height: 42px;
+    min-height: 42px;
+    display: flex;
+    align-items: center;
 }
 
 .feature-card h3 {
     color: #24476B;
-    font-size: 16px;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.35;
+    min-height: 46px;
+    margin: 12px 0 8px;
+    display: flex;
+    align-items: center;
 }
 
 .feature-card p {
     color: #667085;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 1.7;
+    margin: 0;
 }
+
+/* TEMPLATE CARDS */
 
 .template-card {
     background: white;
     border: 1px solid #E4EEF8;
     border-radius: 16px;
-    padding: 14px;
+    padding: 15px;
+    height: 330px;
+    box-sizing: border-box;
 }
 
 .template-paper {
     background: #F2F7FC;
     border-radius: 8px;
     padding: 19px;
-    min-height: 190px;
+    height: 215px;
+    box-sizing: border-box;
+    overflow: hidden;
 }
 
 .paper-name {
@@ -246,12 +271,15 @@ st.html("""
     font-size: 12px;
 }
 
+/* HOW IT WORKS */
+
 .step-card {
     background: #F2F7FC;
     border-radius: 16px;
     padding: 22px 15px;
     text-align: center;
-    min-height: 165px;
+    height: 180px;
+    box-sizing: border-box;
 }
 
 .step-number {
@@ -278,6 +306,8 @@ st.html("""
     line-height: 1.7;
 }
 
+/* CTA */
+
 .cta {
     background: linear-gradient(135deg, #24476B, #638DB8);
     border-radius: 22px;
@@ -296,6 +326,8 @@ st.html("""
     font-size: 13px;
 }
 
+/* FOOTER */
+
 .footer {
     border-top: 1px solid #E4EEF8;
     margin-top: 40px;
@@ -304,6 +336,8 @@ st.html("""
     color: #667085;
     font-size: 12px;
 }
+
+/* BUTTONS */
 
 div.stButton > button {
     min-height: 42px;
@@ -323,10 +357,7 @@ div.stButton > button[kind="primary"]:hover {
     color: white;
 }
 
-div[data-testid="stDownloadButton"] button {
-    border-radius: 10px;
-    min-height: 43px;
-}
+/* MOBILE */
 
 @media(max-width: 700px) {
     .hero {
@@ -341,14 +372,20 @@ div[data-testid="stDownloadButton"] button {
     .section-title {
         font-size: 25px;
     }
+
+    .feature-card {
+        height: 220px;
+        min-height: 220px;
+        max-height: 220px;
+    }
 }
 </style>
 """)
 
 
-# ==========================================================
-# NAVIGATION BAR
-# ==========================================================
+# =====================================================
+# NAVBAR
+# =====================================================
 
 st.html('<div style="height:48px"></div>')
 
@@ -379,24 +416,21 @@ with nav4:
 st.divider()
 
 
-# ==========================================================
+# =====================================================
 # HOME PAGE
-# ==========================================================
+# =====================================================
 
 if st.session_state.page == "home":
 
     left, right = st.columns([1.05, 0.95], gap="large")
 
     with left:
-
         st.html("""
         <div class="hero">
             <span class="eyebrow">
                 YOUR CAREER JOURNEY STARTS HERE
             </span>
-
             <h1>Build a CV<br>That Opens Doors.</h1>
-
             <p>
                 Your experience deserves a professional presentation.
                 Create a clean, ATS-friendly CV that tells your story
@@ -407,54 +441,39 @@ if st.session_state.page == "home":
 
         st.write("")
 
-        if st.button(
-            "Create My CV →",
-            type="primary",
-            use_container_width=True
-        ):
+        if st.button("Create My CV →", type="primary",
+                     use_container_width=True):
             navigate("builder")
             st.rerun()
 
-        st.caption(
-            "Simple. Professional. Ready for your next opportunity."
-        )
+        st.caption("Simple. Professional. Ready for your next opportunity.")
 
     with right:
-
         st.html("""
         <div class="cv-frame">
             <div class="cv-paper">
-
                 <div class="cv-name">YOUR NAME</div>
-
                 <div style="font-size:9px;color:#667085;margin-top:8px">
                     email@example.com | Phone Number
                 </div>
-
                 <div class="cv-heading">PROFESSIONAL SUMMARY</div>
                 <div class="cv-line"></div>
                 <div class="cv-line" style="width:85%"></div>
-
                 <div class="cv-heading">WORK EXPERIENCE</div>
                 <div class="cv-line"></div>
                 <div class="cv-line" style="width:90%"></div>
-
                 <div class="cv-heading">EDUCATION</div>
                 <div class="cv-line"></div>
-
                 <div class="cv-heading">SKILLS</div>
                 <div class="cv-line" style="width:80%"></div>
-
-            </div>
-
-            <div class="cv-caption">
-                YOUR NEXT OPPORTUNITY STARTS HERE
             </div>
         </div>
         """)
 
     st.write("")
     st.write("")
+
+    # FEATURES
 
     st.html("""
     <div class="section-title">
@@ -476,7 +495,7 @@ if st.session_state.page == "home":
          "Export your finished CV into convenient document formats.")
     ]
 
-    cols = st.columns(4)
+    cols = st.columns(4, gap="medium")
 
     for col, item in zip(cols, features):
         with col:
@@ -491,10 +510,10 @@ if st.session_state.page == "home":
     st.write("")
     st.write("")
 
+    # TEMPLATES
+
     st.html("""
-    <div class="section-title">
-        Find Your Perfect CV Style
-    </div>
+    <div class="section-title">Find Your Perfect CV Style</div>
     <div class="section-subtitle">
         Professional layouts for every career journey.
     </div>
@@ -506,7 +525,7 @@ if st.session_state.page == "home":
         ("Executive", "A polished layout for experienced professionals.")
     ]
 
-    cols = st.columns(3)
+    cols = st.columns(3, gap="medium")
 
     for col, template in zip(cols, templates):
         with col:
@@ -534,6 +553,8 @@ if st.session_state.page == "home":
     st.write("")
     st.write("")
 
+    # HOW IT WORKS
+
     st.html("""
     <div class="section-title">
         Create Your CV in 3 Simple Steps
@@ -552,7 +573,7 @@ if st.session_state.page == "home":
          "Review your resume and download your finished document.")
     ]
 
-    cols = st.columns(3)
+    cols = st.columns(3, gap="medium")
 
     for col, step in zip(cols, steps):
         with col:
@@ -577,11 +598,8 @@ if st.session_state.page == "home":
     </div>
     """)
 
-    if st.button(
-        "Start Building Your CV →",
-        type="primary",
-        use_container_width=True
-    ):
+    if st.button("Start Building Your CV →",
+                 type="primary", use_container_width=True):
         navigate("builder")
         st.rerun()
 
@@ -596,16 +614,16 @@ if st.session_state.page == "home":
     """)
 
 
-# ==========================================================
+# =====================================================
 # FEATURES PAGE
-# ==========================================================
+# =====================================================
 
 elif st.session_state.page == "features":
 
     st.title("Everything You Need to Stand Out")
     st.caption("Explore the tools available in BloomCV.")
 
-    features = [
+    feature_data = [
         ("📄", "CV Builder", "Create professional resumes."),
         ("🌐", "Bilingual CV", "Prepare your CV in Indonesian or English."),
         ("🎨", "CV Templates", "Choose your preferred design."),
@@ -616,7 +634,7 @@ elif st.session_state.page == "features":
 
     cols = st.columns(3)
 
-    for col, item in zip(cols, features):
+    for col, item in zip(cols, feature_data):
         with col:
             st.html(f"""
             <div class="feature-card">
@@ -626,16 +644,14 @@ elif st.session_state.page == "features":
             </div>
             """)
 
-    st.write("")
-
     if st.button("← Back to Home"):
         navigate("home")
         st.rerun()
 
 
-# ==========================================================
+# =====================================================
 # CV BUILDER
-# ==========================================================
+# =====================================================
 
 elif st.session_state.page == "builder":
 
@@ -647,10 +663,6 @@ elif st.session_state.page == "builder":
         st.rerun()
 
     st.divider()
-
-    # ------------------------------------------------------
-    # SETTINGS
-    # ------------------------------------------------------
 
     setting1, setting2 = st.columns(2)
 
@@ -695,129 +707,43 @@ elif st.session_state.page == "builder":
         }
     }[language]
 
-    # ------------------------------------------------------
-    # FORM AND PREVIEW
-    # ------------------------------------------------------
-
     form_col, preview_col = st.columns([1, 1], gap="large")
 
     with form_col:
 
-        st.subheader(
-            "Informasi Pribadi" if is_id else "Personal Information"
-        )
+        st.subheader("Informasi Pribadi" if is_id else "Personal Information")
 
-        name = st.text_input(
-            "Nama Lengkap" if is_id else "Full Name",
-            key="cv_name"
-        )
-
-        job_title = st.text_input(
-            "Posisi Profesional" if is_id else "Professional Title",
-            key="cv_job"
-        )
-
+        name = st.text_input("Nama Lengkap" if is_id else "Full Name", key="cv_name")
+        job_title = st.text_input("Posisi Profesional" if is_id else "Professional Title", key="cv_job")
         email = st.text_input("Email", key="cv_email")
-        phone = st.text_input(
-            "Nomor Telepon" if is_id else "Phone Number",
-            key="cv_phone"
-        )
-
-        location = st.text_input(
-            "Domisili" if is_id else "Location",
-            key="cv_location"
-        )
-
-        linkedin = st.text_input(
-            "LinkedIn / Portfolio",
-            key="cv_linkedin"
-        )
+        phone = st.text_input("Nomor Telepon" if is_id else "Phone Number", key="cv_phone")
+        location = st.text_input("Domisili" if is_id else "Location", key="cv_location")
+        linkedin = st.text_input("LinkedIn / Portfolio", key="cv_linkedin")
 
         st.divider()
-
-        st.subheader(
-            "Profil Profesional" if is_id else "Professional Summary"
-        )
-
-        summary = st.text_area(
-            "Ringkasan Profil" if is_id else "Professional Summary",
-            height=110,
-            key="cv_summary"
-        )
+        st.subheader("Profil Profesional" if is_id else "Professional Summary")
+        summary = st.text_area("Ringkasan Profil" if is_id else "Professional Summary", height=110, key="cv_summary")
 
         st.divider()
-
-        st.subheader(
-            "Pengalaman Kerja" if is_id else "Work Experience"
-        )
-
-        experience = st.text_area(
-            "Pengalaman Kerja" if is_id else "Work Experience",
-            height=130,
-            placeholder=(
-                "Perusahaan | Posisi | Periode | Tanggung jawab"
-                if is_id else
-                "Company | Position | Period | Responsibilities"
-            ),
-            key="cv_experience"
-        )
+        st.subheader("Pengalaman Kerja" if is_id else "Work Experience")
+        experience = st.text_area("Pengalaman Kerja" if is_id else "Work Experience", height=130, key="cv_experience")
 
         st.divider()
-
         st.subheader("Pendidikan" if is_id else "Education")
-
-        education = st.text_area(
-            "Riwayat Pendidikan" if is_id else "Education History",
-            height=100,
-            placeholder=(
-                "Universitas | Jurusan | Tahun | IPK"
-                if is_id else
-                "University | Major | Year | GPA"
-            ),
-            key="cv_education"
-        )
+        education = st.text_area("Riwayat Pendidikan" if is_id else "Education History", height=100, key="cv_education")
 
         st.divider()
-
-        st.subheader(
-            "Pengalaman Organisasi" if is_id else "Organization Experience"
-        )
-
-        organization = st.text_area(
-            "Pengalaman Organisasi" if is_id else "Organization Experience",
-            height=100,
-            key="cv_organization"
-        )
+        st.subheader("Pengalaman Organisasi" if is_id else "Organization Experience")
+        organization = st.text_area("Pengalaman Organisasi" if is_id else "Organization Experience", height=100, key="cv_organization")
 
         st.divider()
-
         st.subheader("Keahlian" if is_id else "Skills")
-
-        skills = st.text_area(
-            "Keahlian" if is_id else "Skills",
-            placeholder="Microsoft Excel, Communication, Canva...",
-            key="cv_skills"
-        )
+        skills = st.text_area("Keahlian" if is_id else "Skills", key="cv_skills")
 
         st.divider()
-
-        st.subheader(
-            "Sertifikasi dan Proyek" if is_id else "Certifications and Projects"
-        )
-
-        certifications = st.text_area(
-            "Sertifikasi" if is_id else "Certifications",
-            key="cv_certifications"
-        )
-
-        projects = st.text_area(
-            "Proyek" if is_id else "Projects",
-            key="cv_projects"
-        )
-
-    # ------------------------------------------------------
-    # PREVIEW
-    # ------------------------------------------------------
+        st.subheader("Sertifikasi dan Proyek" if is_id else "Certifications and Projects")
+        certifications = st.text_area("Sertifikasi" if is_id else "Certifications", key="cv_certifications")
+        projects = st.text_area("Proyek" if is_id else "Projects", key="cv_projects")
 
     cv_sections = [
         (labels["summary"], summary),
@@ -831,87 +757,48 @@ elif st.session_state.page == "builder":
 
     with preview_col:
 
-        st.subheader(
-            "Preview CV" if is_id else "CV Preview"
-        )
-
-        st.caption(
-            "Preview diperbarui berdasarkan informasi yang kamu isi."
-            if is_id else
-            "Your preview updates as you enter your information."
-        )
+        st.subheader("Preview CV" if is_id else "CV Preview")
 
         contact = " | ".join(
-            escape(item)
-            for item in [email, phone, location, linkedin]
-            if item.strip()
+            escape(x) for x in [email, phone, location, linkedin] if x.strip()
         )
 
-        preview_html = f"""
-        <div style="
-            background:white;
-            border:1px solid #DCEAF7;
-            border-radius:9px;
-            padding:26px;
-            min-height:650px;
-            box-shadow:0 5px 20px rgba(36,71,107,.06);
-        ">
+        preview = f"""
+        <div style="background:white;border:1px solid #DCEAF7;
+        border-radius:9px;padding:25px;min-height:650px;">
 
-            <div style="
-                color:{accent};
-                font-size:23px;
-                font-weight:800;
-                border-bottom:2px solid {accent};
-                padding-bottom:11px;
-            ">
+            <div style="color:{accent};font-size:23px;font-weight:800;
+            border-bottom:2px solid {accent};padding-bottom:10px;">
                 {escape(name) if name else "YOUR NAME"}
             </div>
 
-            <div style="color:#667085;font-size:11px;margin-top:8px">
+            <div style="color:#667085;font-size:11px;margin-top:8px;">
                 {escape(job_title)}<br>{contact}
             </div>
         """
 
         for label, content in cv_sections:
-
             if content.strip():
-
-                safe_content = escape(content).replace("\n", "<br>")
-
-                preview_html += f"""
-                <div style="margin-top:19px">
-                    <div style="
-                        color:{accent};
-                        font-size:10px;
-                        font-weight:800;
-                        border-bottom:1px solid #DCEAF7;
-                        padding-bottom:6px;
-                        margin-bottom:8px;
-                    ">
+                preview += f"""
+                <div style="margin-top:19px;">
+                    <div style="color:{accent};font-size:10px;
+                    font-weight:800;border-bottom:1px solid #DCEAF7;
+                    padding-bottom:6px;margin-bottom:8px;">
                         {label}
                     </div>
-
-                    <div style="
-                        color:#344054;
-                        font-size:11px;
-                        line-height:1.8;
-                    ">
-                        {safe_content}
+                    <div style="font-size:11px;color:#344054;line-height:1.8;">
+                        {escape(content).replace(chr(10), '<br>')}
                     </div>
                 </div>
                 """
 
-        preview_html += "</div>"
+        preview += "</div>"
 
-        st.html(preview_html)
+        st.html(preview)
 
-        st.caption(
-            f"Template selected: {template}"
-        )
-
-    # ======================================================
+    # =================================================
     # PDF EXPORT
-    # ======================================================
+    # =================================================
 
     def create_pdf():
 
@@ -935,17 +822,7 @@ elif st.session_state.page == "builder":
             fontSize=21,
             leading=26,
             textColor=colors.HexColor(accent),
-            alignment=0,
-            spaceAfter=5
-        )
-
-        job_style = ParagraphStyle(
-            "CVJob",
-            parent=styles["Normal"],
-            fontSize=10,
-            leading=14,
-            textColor=colors.HexColor("#475467"),
-            spaceAfter=5
+            alignment=0
         )
 
         heading_style = ParagraphStyle(
@@ -953,7 +830,6 @@ elif st.session_state.page == "builder":
             parent=styles["Heading2"],
             fontName="Helvetica-Bold",
             fontSize=10,
-            leading=14,
             textColor=colors.HexColor(accent),
             spaceBefore=13,
             spaceAfter=5
@@ -962,25 +838,23 @@ elif st.session_state.page == "builder":
         body_style = ParagraphStyle(
             "CVBody",
             parent=styles["BodyText"],
-            fontName="Helvetica",
             fontSize=9,
             leading=14,
-            textColor=colors.HexColor("#344054"),
-            spaceAfter=4
+            textColor=colors.HexColor("#344054")
         )
 
         story = [
-            Paragraph(escape(name or "YOUR NAME"), name_style)
+            Paragraph(escape(name or "YOUR NAME"), name_style),
+            Spacer(1, 5)
         ]
 
         if job_title:
-            story.append(Paragraph(escape(job_title), job_style))
+            story.append(Paragraph(escape(job_title), body_style))
 
         if contact:
             story.append(Paragraph(contact, body_style))
 
         story.append(Spacer(1, 10))
-
         story.append(HRFlowable(
             width="100%",
             thickness=1.5,
@@ -988,109 +862,83 @@ elif st.session_state.page == "builder":
         ))
 
         for label, content in cv_sections:
-
             if content.strip():
-
-                story.append(
-                    Paragraph(escape(label), heading_style)
-                )
-
-                safe_text = escape(content).replace("\n", "<br/>")
-
-                story.append(
-                    Paragraph(safe_text, body_style)
-                )
+                story.append(Paragraph(escape(label), heading_style))
+                story.append(Paragraph(
+                    escape(content).replace("\n", "<br/>"),
+                    body_style
+                ))
 
         pdf.build(story)
-
         buffer.seek(0)
         return buffer.getvalue()
 
-    # ======================================================
+    # =================================================
     # WORD EXPORT
-    # ======================================================
+    # =================================================
 
     def create_word():
 
         doc = Document()
 
         section = doc.sections[0]
-        section.top_margin = Inches(0.65)
-        section.bottom_margin = Inches(0.65)
-        section.left_margin = Inches(0.75)
-        section.right_margin = Inches(0.75)
+        section.top_margin = Inches(.65)
+        section.bottom_margin = Inches(.65)
+        section.left_margin = Inches(.75)
+        section.right_margin = Inches(.75)
 
-        heading = doc.add_heading(
-            name or "YOUR NAME",
-            level=0
+        heading = doc.add_heading(name or "YOUR NAME", level=0)
+
+        rgb = tuple(
+            int(accent[i:i+2], 16) for i in (1, 3, 5)
         )
 
-        heading.runs[0].font.color.rgb = RGBColor(
-            int(accent[1:3], 16),
-            int(accent[3:5], 16),
-            int(accent[5:7], 16)
-        )
-
+        heading.runs[0].font.color.rgb = RGBColor(*rgb)
         heading.runs[0].font.size = Pt(22)
 
         if job_title:
             doc.add_paragraph(job_title)
 
-        contact_text = " | ".join(
-            item for item in [email, phone, location, linkedin]
-            if item.strip()
-        )
-
-        if contact_text:
-            doc.add_paragraph(contact_text)
+        if contact:
+            doc.add_paragraph(
+                " | ".join(
+                    x for x in [email, phone, location, linkedin] if x
+                )
+            )
 
         for label, content in cv_sections:
-
             if content.strip():
-
-                heading = doc.add_heading(label, level=2)
-
-                for run in heading.runs:
-                    run.font.color.rgb = RGBColor(
-                        int(accent[1:3], 16),
-                        int(accent[3:5], 16),
-                        int(accent[5:7], 16)
-                    )
-
+                h = doc.add_heading(label, level=2)
+                for run in h.runs:
+                    run.font.color.rgb = RGBColor(*rgb)
                 doc.add_paragraph(content)
 
         buffer = io.BytesIO()
         doc.save(buffer)
         buffer.seek(0)
-
         return buffer.getvalue()
 
-    # ======================================================
-    # DOWNLOAD
-    # ======================================================
+    # =================================================
+    # DOWNLOAD BUTTONS
+    # =================================================
 
     st.divider()
-
-    st.subheader(
-        "Unduh CV" if is_id else "Download Your CV"
-    )
+    st.subheader("Unduh CV" if is_id else "Download Your CV")
 
     if not name.strip():
-
         st.info(
             "Isi nama lengkap terlebih dahulu untuk mengunduh CV."
             if is_id else
             "Enter your full name before downloading your CV."
         )
-
     else:
 
         pdf_data = create_pdf()
         word_data = create_word()
 
-        download1, download2 = st.columns(2)
+        d1, d2 = st.columns(2)
 
-        with download1:
+        with d1:
             st.download_button(
                 "📄 Download PDF",
                 data=pdf_data,
@@ -1100,7 +948,7 @@ elif st.session_state.page == "builder":
                 use_container_width=True
             )
 
-        with download2:
+        with d2:
             st.download_button(
                 "📝 Download Word",
                 data=word_data,
@@ -1109,8 +957,8 @@ elif st.session_state.page == "builder":
                 use_container_width=True
             )
 
-    st.caption(
-        "Periksa kembali isi CV sebelum digunakan untuk melamar pekerjaan."
-        if is_id else
-        "Review your CV carefully before submitting job applications."
-    )
+        st.caption(
+            "Periksa kembali isi CV sebelum digunakan untuk melamar pekerjaan."
+            if is_id else
+            "Review your CV carefully before submitting job applications."
+        )
