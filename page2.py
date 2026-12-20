@@ -13,7 +13,7 @@ st.set_page_config(
 )
 
 # =========================================================
-# 2. AUTHENTICATION CHECK
+# 2. AUTHENTICATION
 # =========================================================
 
 if st.session_state.get("auth_user") is None:
@@ -46,15 +46,10 @@ header[data-testid="stHeader"] {
 div[data-testid="stAppViewContainer"] section.main
 > div.block-container {
     max-width: 1450px;
-    padding-top: 1.5rem;
-    padding-bottom: 3rem;
-    padding-left: 2rem;
-    padding-right: 2rem;
+    padding: 1.5rem 2rem 3rem;
 }
 
-/* =====================================================
-   BRAND
-===================================================== */
+/* BRAND */
 
 .brand {
     color: #24476B;
@@ -63,23 +58,13 @@ div[data-testid="stAppViewContainer"] section.main
     letter-spacing: -1px;
 }
 
-.brand span {
-    margin-right: 8px;
-}
-
-/* =====================================================
-   HERO SECTION
-===================================================== */
+/* HERO */
 
 .hero {
-    background: linear-gradient(
-        120deg,
-        #DCEAF7 0%,
-        #A9C8E8 100%
-    );
-    padding: 65px 55px;
+    background: linear-gradient(120deg, #DCEAF7, #A9C8E8);
+    padding: 60px 50px;
     border-radius: 24px;
-    margin: 25px 0 45px;
+    margin: 25px 0 40px;
 }
 
 .hero-label {
@@ -98,8 +83,7 @@ div[data-testid="stAppViewContainer"] section.main
     font-size: clamp(34px, 5vw, 55px);
     font-weight: 800;
     line-height: 1.15;
-    letter-spacing: -1.8px;
-    margin-bottom: 18px;
+    margin: 0 0 18px;
 }
 
 .hero p {
@@ -109,9 +93,7 @@ div[data-testid="stAppViewContainer"] section.main
     max-width: 650px;
 }
 
-/* =====================================================
-   SECTION HEADINGS
-===================================================== */
+/* SECTION */
 
 .section-heading {
     color: #24476B;
@@ -123,91 +105,99 @@ div[data-testid="stAppViewContainer"] section.main
 .section-description {
     color: #718096;
     font-size: 14px;
-    margin-bottom: 25px;
+    margin-bottom: 24px;
 }
 
-/* =====================================================
-   FEATURE CARDS - ALL EQUAL SIZE
-===================================================== */
+/* FEATURE GRID */
+
+.home-feature-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 18px;
+    width: 100%;
+    align-items: stretch;
+    margin-bottom: 35px;
+}
+
+/* ALL FEATURE CARDS HAVE EXACT SAME SIZE */
 
 .home-feature-card {
     width: 100%;
-    height: 265px !important;
-    min-height: 265px !important;
-    max-height: 265px !important;
-    box-sizing: border-box !important;
+    height: 300px;
+    min-height: 300px;
+    max-height: 300px;
 
+    box-sizing: border-box;
     background: #FFFFFF;
-    border: 1px solid #E2ECF5;
-    border-radius: 17px;
+    border: 1px solid #DCEAF7;
+    border-radius: 22px;
 
-    padding: 24px 20px;
-    margin-bottom: 15px;
+    padding: 30px 22px;
 
     display: flex;
     flex-direction: column;
 
     overflow: hidden;
     transition: border-color 0.2s ease,
-                box-shadow 0.2s ease;
+                box-shadow 0.2s ease,
+                transform 0.2s ease;
 }
 
 .home-feature-card:hover {
     border-color: #A9C8E8;
     box-shadow: 0 8px 22px rgba(36,71,107,0.07);
+    transform: translateY(-3px);
 }
 
 .home-feature-icon {
-    width: 53px;
-    height: 53px;
-    min-height: 53px;
-    flex-shrink: 0;
-
-    background: #F2F7FC;
-    border-radius: 14px;
+    width: 55px;
+    height: 55px;
+    min-height: 55px;
 
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
 
-    font-size: 27px;
-    margin-bottom: 18px;
+    font-size: 32px;
+    margin-bottom: 25px;
+    flex-shrink: 0;
 }
 
 .home-feature-card h3 {
     color: #24476B;
     font-size: 18px;
     font-weight: 700;
-
     line-height: 1.4;
-    min-height: 27px;
-    margin: 0 0 12px 0;
 
+    margin: 0 0 15px;
+    min-height: 26px;
     flex-shrink: 0;
 }
 
 .home-feature-card p {
     color: #718096;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.8;
     margin: 0;
 }
 
-/* =====================================================
-   HOW IT WORKS CARDS
-===================================================== */
+/* HOW IT WORKS */
+
+.steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    align-items: stretch;
+    margin: 20px 0 35px;
+}
 
 .step-card {
     background: #FFFFFF;
     border: 1px solid #E2ECF5;
-    border-radius: 16px;
-
-    height: 175px;
-    min-height: 175px;
+    border-radius: 17px;
+    padding: 25px;
+    min-height: 170px;
     box-sizing: border-box;
-
-    padding: 23px;
-    margin-bottom: 12px;
 }
 
 .step-number {
@@ -224,12 +214,10 @@ div[data-testid="stAppViewContainer"] section.main
 .step-card p {
     color: #718096;
     font-size: 13px;
-    line-height: 1.6;
+    line-height: 1.7;
 }
 
-/* =====================================================
-   CTA
-===================================================== */
+/* CTA */
 
 .cta {
     background: #24476B;
@@ -240,7 +228,7 @@ div[data-testid="stAppViewContainer"] section.main
 }
 
 .cta h2 {
-    color: #FFFFFF;
+    color: white;
     font-size: 27px;
     font-weight: 800;
 }
@@ -250,9 +238,7 @@ div[data-testid="stAppViewContainer"] section.main
     font-size: 14px;
 }
 
-/* =====================================================
-   BUTTONS
-===================================================== */
+/* BUTTONS */
 
 div.stButton > button {
     border-radius: 11px;
@@ -272,9 +258,7 @@ div.stButton > button[kind="primary"]:hover {
     color: white;
 }
 
-/* =====================================================
-   FOOTER
-===================================================== */
+/* FOOTER */
 
 .footer {
     text-align: center;
@@ -284,21 +268,15 @@ div.stButton > button[kind="primary"]:hover {
     line-height: 1.8;
 }
 
-/* =====================================================
-   TABLET
-===================================================== */
+/* TABLET */
 
 @media (max-width: 1100px) {
-    .home-feature-card {
-        height: 265px !important;
-        min-height: 265px !important;
-        max-height: 265px !important;
+    .home-feature-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
-/* =====================================================
-   MOBILE
-===================================================== */
+/* MOBILE */
 
 @media (max-width: 768px) {
 
@@ -312,7 +290,7 @@ div.stButton > button[kind="primary"]:hover {
     }
 
     .hero {
-        padding: 35px 25px;
+        padding: 35px 24px;
         border-radius: 18px;
     }
 
@@ -328,20 +306,52 @@ div.stButton > button[kind="primary"]:hover {
         font-size: 23px;
     }
 
-    .home-feature-card {
-        height: 220px !important;
-        min-height: 220px !important;
-        max-height: 220px !important;
-        padding: 21px;
+    .home-feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
     }
 
-    .step-card {
-        height: auto;
-        min-height: 150px;
+    .home-feature-card {
+        height: 245px;
+        min-height: 245px;
+        max-height: 245px;
+        padding: 20px 16px;
+        border-radius: 17px;
+    }
+
+    .home-feature-icon {
+        margin-bottom: 17px;
+        font-size: 28px;
+    }
+
+    .home-feature-card h3 {
+        font-size: 16px;
+    }
+
+    .home-feature-card p {
+        font-size: 12px;
+    }
+
+    .steps-grid {
+        grid-template-columns: 1fr;
     }
 
     .cta {
         padding: 28px 18px;
+    }
+}
+
+/* VERY SMALL MOBILE */
+
+@media (max-width: 380px) {
+    .home-feature-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .home-feature-card {
+        height: 220px;
+        min-height: 220px;
+        max-height: 220px;
     }
 }
 </style>
@@ -351,15 +361,15 @@ div.stButton > button[kind="primary"]:hover {
 # 4. HEADER
 # =========================================================
 
-header_left, header_right = st.columns([4, 1])
+left, right = st.columns([4, 1])
 
-with header_left:
+with left:
     st.markdown(
         '<div class="brand">🌸 BloomCV</div>',
         unsafe_allow_html=True
     )
 
-with header_right:
+with right:
     if st.button("Log Out", use_container_width=True):
         try:
             st.session_state.supabase_client.auth.sign_out()
@@ -368,7 +378,6 @@ with header_right:
 
         st.session_state.auth_user = None
         st.session_state.supabase_client = None
-
         st.switch_page("app.py")
 
 st.caption(f"Welcome back, {user_email}!")
@@ -391,16 +400,12 @@ nav_columns = st.columns(7)
 
 for column, (label, path) in zip(nav_columns, nav_items):
     with column:
-        st.page_link(
-            path,
-            label=label,
-            use_container_width=True
-        )
+        st.page_link(path, label=label, use_container_width=True)
 
 st.divider()
 
 # =========================================================
-# 6. HERO SECTION
+# 6. HERO
 # =========================================================
 
 st.markdown("""
@@ -425,9 +430,9 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-hero_left, hero_right = st.columns(2)
+left_button, right_button = st.columns(2)
 
-with hero_left:
+with left_button:
     if st.button(
         "Create Your CV →",
         type="primary",
@@ -435,7 +440,7 @@ with hero_left:
     ):
         st.switch_page("pages/3_Create_CV.py")
 
-with hero_right:
+with right_button:
     if st.button(
         "Explore Features",
         use_container_width=True
@@ -459,56 +464,54 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 features = [
-    (
-        "📝",
-        "CV Builder",
-        "Build your CV with multiple experience entries."
-    ),
-    (
-        "✨",
-        "AI Assistant",
-        "Improve your CV writing with AI."
-    ),
-    (
-        "🤖",
-        "ATS Checker",
-        "Review your CV and identify areas for improvement."
-    ),
-    (
-        "🎯",
-        "Job Matcher",
-        "Compare your CV with a job description."
-    ),
-    (
-        "💾",
-        "My CV",
-        "Save, edit, and manage your CV documents."
-    )
+    {
+        "icon": "📝",
+        "title": "CV Builder",
+        "description": "Build your CV with multiple experience entries."
+    },
+    {
+        "icon": "✨",
+        "title": "AI Assistant",
+        "description": "Improve your CV writing with AI."
+    },
+    {
+        "icon": "🤖",
+        "title": "ATS Checker",
+        "description": "Review your CV and identify areas for improvement."
+    },
+    {
+        "icon": "🎯",
+        "title": "Job Matcher",
+        "description": "Compare your CV with a job description."
+    },
+    {
+        "icon": "💾",
+        "title": "My CV",
+        "description": "Save, edit, and manage your CV documents."
+    }
 ]
 
-feature_columns = st.columns(5)
+cards_html = ""
 
-for column, feature in zip(feature_columns, features):
+for feature in features:
+    cards_html += f"""
+    <div class="home-feature-card">
 
-    with column:
-
-        st.markdown(f"""
-        <div class="home-feature-card">
-
-            <div class="home-feature-icon">
-                {feature[0]}
-            </div>
-
-            <h3>
-                {feature[1]}
-            </h3>
-
-            <p>
-                {feature[2]}
-            </p>
-
+        <div class="home-feature-icon">
+            {feature['icon']}
         </div>
-        """, unsafe_allow_html=True)
+
+        <h3>{feature['title']}</h3>
+
+        <p>{feature['description']}</p>
+
+    </div>
+    """
+
+st.markdown(
+    f'<div class="home-feature-grid">{cards_html}</div>',
+    unsafe_allow_html=True
+)
 
 # =========================================================
 # 8. HOW IT WORKS
@@ -525,42 +528,30 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 steps = [
-    (
-        "01",
-        "Build",
-        "Fill in your professional information."
-    ),
-    (
-        "02",
-        "Improve",
-        "Use AI to polish your CV content."
-    ),
-    (
-        "03",
-        "Download",
-        "Export your CV and get ready to apply."
-    )
+    ("01", "Build", "Fill in your professional information."),
+    ("02", "Improve", "Use AI to polish your CV content."),
+    ("03", "Download", "Export your CV and get ready to apply.")
 ]
 
-step_columns = st.columns(3)
+steps_html = ""
 
-for column, step in zip(step_columns, steps):
+for number, title, description in steps:
+    steps_html += f"""
+    <div class="step-card">
 
-    with column:
+        <div class="step-number">{number}</div>
 
-        st.markdown(f"""
-        <div class="step-card">
+        <h3>{title}</h3>
 
-            <div class="step-number">
-                {step[0]}
-            </div>
+        <p>{description}</p>
 
-            <h3>{step[1]}</h3>
+    </div>
+    """
 
-            <p>{step[2]}</p>
-
-        </div>
-        """, unsafe_allow_html=True)
+st.markdown(
+    f'<div class="steps-grid">{steps_html}</div>',
+    unsafe_allow_html=True
+)
 
 # =========================================================
 # 9. CALL TO ACTION
@@ -569,9 +560,7 @@ for column, step in zip(step_columns, steps):
 st.markdown("""
 <div class="cta">
 
-    <h2>
-        Ready to Build Your Next CV?
-    </h2>
+    <h2>Ready to Build Your Next CV?</h2>
 
     <p>
         Take the next step in your career with BloomCV.
@@ -594,13 +583,9 @@ if st.button(
 st.markdown("""
 <div class="footer">
 
-    <span style="
-        color:#24476B;
-        font-weight:800;
-        font-size:17px;
-    ">
+    <strong style="color:#24476B;font-size:17px">
         🌸 BloomCV
-    </span>
+    </strong>
 
     <br>
 
