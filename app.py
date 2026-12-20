@@ -1,10 +1,6 @@
 
 import streamlit as st
 
-# =====================================================
-# BLOOMCV - HOME PAGE
-# =====================================================
-
 st.set_page_config(
     page_title="BloomCV | Build Your Future",
     page_icon="💙",
@@ -12,27 +8,28 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# =====================================================
-# COLOR PALETTE & CUSTOM CSS
-# =====================================================
+# =========================
+# BLOOMCV COLOR PALETTE
+# =========================
+
+POWDER = "#DCEAF7"
+SOFT_BLUE = "#A9C8E8"
+DUSTY_BLUE = "#638DB8"
+NAVY = "#24476B"
+ICE = "#F2F7FC"
+WHITE = "#FFFFFF"
+TEXT = "#475467"
+
+# =========================
+# CUSTOM CSS
+# =========================
 
 st.markdown("""
 <style>
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
 
-:root {
-    --powder: #DCEAF7;
-    --soft-blue: #A9C8E8;
-    --dusty-blue: #638DB8;
-    --navy: #24476B;
-    --ice: #F2F7FC;
-    --white: #FFFFFF;
-    --text: #475467;
-}
-
 .stApp {
-    background-color: #FFFFFF;
+    background: #FFFFFF;
     font-family: 'DM Sans', sans-serif;
 }
 
@@ -45,64 +42,57 @@ st.markdown("""
 }
 
 .block-container {
+    max-width: 1200px;
     padding-top: 1.5rem;
     padding-bottom: 2rem;
-    max-width: 1200px;
-}
-
-h1, h2, h3, p {
-    font-family: 'DM Sans', sans-serif;
 }
 
 .hero {
-    background: linear-gradient(135deg, #F2F7FC 0%, #DCEAF7 100%);
-    border-radius: 26px;
-    padding: 55px 45px;
-    margin-top: 18px;
+    background: linear-gradient(135deg, #F2F7FC, #DCEAF7);
     border: 1px solid #DCEAF7;
+    border-radius: 25px;
+    padding: 45px 35px;
+    min-height: 350px;
 }
 
 .eyebrow {
     display: inline-block;
-    background: #FFFFFF;
+    background: white;
     color: #638DB8;
-    padding: 8px 15px;
+    padding: 8px 14px;
     border-radius: 30px;
     font-size: 11px;
     font-weight: 800;
-    letter-spacing: 1.3px;
+    letter-spacing: 1px;
 }
 
 .hero h1 {
     color: #24476B;
     font-family: 'Playfair Display', serif;
-    font-size: clamp(36px, 5vw, 56px);
+    font-size: 48px;
     line-height: 1.15;
-    margin: 22px 0 16px 0;
-    font-weight: 700;
+    margin-top: 22px;
+    margin-bottom: 15px;
 }
 
 .hero p {
     color: #475467;
-    font-size: 16px;
+    font-size: 15px;
     line-height: 1.8;
-    max-width: 570px;
 }
 
 .section-title {
     color: #24476B;
     font-family: 'Playfair Display', serif;
-    font-size: 32px;
-    font-weight: 700;
+    font-size: 30px;
     text-align: center;
-    margin-bottom: 10px;
+    font-weight: 700;
 }
 
 .section-subtitle {
     color: #667085;
     text-align: center;
     font-size: 14px;
-    line-height: 1.7;
     margin-bottom: 30px;
 }
 
@@ -110,9 +100,8 @@ h1, h2, h3, p {
     background: #F2F7FC;
     border: 1px solid #E4EEF8;
     border-radius: 17px;
-    padding: 23px;
+    padding: 22px;
     min-height: 175px;
-    height: 100%;
 }
 
 .feature-icon {
@@ -123,59 +112,56 @@ h1, h2, h3, p {
 .feature-card h3 {
     color: #24476B;
     font-size: 17px;
-    margin: 0 0 8px 0;
 }
 
 .feature-card p {
     color: #667085;
     font-size: 13px;
     line-height: 1.7;
-    margin: 0;
 }
 
 .template-card {
-    background: #FFFFFF;
     border: 1px solid #E4EEF8;
-    border-radius: 17px;
-    padding: 14px;
-    height: 100%;
+    border-radius: 16px;
+    padding: 15px;
+    background: white;
 }
 
 .template-paper {
     background: #F2F7FC;
     border-radius: 10px;
-    padding: 18px;
-    min-height: 195px;
+    padding: 20px;
+    min-height: 190px;
 }
 
 .paper-name {
     color: #24476B;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 800;
     border-bottom: 2px solid #638DB8;
-    padding-bottom: 8px;
+    padding-bottom: 10px;
+}
+
+.paper-heading {
+    color: #638DB8;
+    font-size: 10px;
+    font-weight: 800;
+    margin-top: 15px;
 }
 
 .paper-line {
     height: 5px;
     background: #C9D9E9;
     border-radius: 5px;
-    margin-top: 9px;
-}
-
-.paper-heading {
-    color: #638DB8;
-    font-size: 9px;
-    font-weight: 800;
-    margin-top: 13px;
+    margin-top: 8px;
 }
 
 .step-card {
     text-align: center;
-    padding: 22px 14px;
+    padding: 22px 15px;
     background: #F2F7FC;
     border-radius: 16px;
-    height: 100%;
+    min-height: 170px;
 }
 
 .step-number {
@@ -184,11 +170,10 @@ h1, h2, h3, p {
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     font-weight: 800;
-    margin: 0 auto 13px auto;
 }
 
 .step-card h3 {
@@ -205,13 +190,12 @@ h1, h2, h3, p {
 .cta {
     background: linear-gradient(135deg, #24476B, #638DB8);
     border-radius: 22px;
-    padding: 38px 25px;
+    padding: 38px 20px;
     text-align: center;
-    margin-top: 20px;
 }
 
 .cta h2 {
-    color: #FFFFFF;
+    color: white;
     font-family: 'Playfair Display', serif;
     font-size: 30px;
 }
@@ -224,95 +208,74 @@ h1, h2, h3, p {
 .footer {
     border-top: 1px solid #E4EEF8;
     margin-top: 45px;
-    padding: 20px 0 5px 0;
+    padding: 25px 0;
     text-align: center;
     color: #667085;
     font-size: 12px;
 }
 
 div.stButton > button,
-div.stLinkButton > a {
+div.stPageLink > a {
     border-radius: 10px;
-    font-weight: 700;
-}
-
-div.stButton > button[kind="primary"] {
-    background: #638DB8;
-    border: 1px solid #638DB8;
-    color: white;
-    min-height: 45px;
-}
-
-div.stButton > button[kind="primary"]:hover {
-    background: #24476B;
-    border-color: #24476B;
-    color: white;
-}
-
-div.stButton > button[kind="secondary"] {
-    color: #24476B;
-    border: 1px solid #A9C8E8;
-    min-height: 45px;
 }
 
 @media(max-width: 700px) {
     .hero {
-        padding: 30px 23px;
+        padding: 28px 22px;
+    }
+
+    .hero h1 {
+        font-size: 36px;
     }
 }
-
 </style>
 """, unsafe_allow_html=True)
 
 
-# =====================================================
-# NAVIGATION BAR
-# =====================================================
+# =========================
+# NAVIGATION
+# =========================
 
-nav1, nav2, nav3, nav4 = st.columns([2.4, 1, 1, 1.2])
+nav1, nav2, nav3, nav4 = st.columns([2.5, 1, 1, 1.2])
 
 with nav1:
     st.markdown(
-        "<h2 style='color:#24476B; margin:0;'>BloomCV<span style='color:#638DB8;'>.</span></h2>",
+        "<h2 style='color:#24476B;margin:0;'>BloomCV.</h2>",
         unsafe_allow_html=True
     )
 
 with nav2:
     st.markdown(
-        "<p style='color:#24476B; text-align:center; padding-top:8px; font-weight:600;'>Home</p>",
+        "<p style='color:#24476B;padding-top:8px;'>Home</p>",
         unsafe_allow_html=True
     )
 
 with nav3:
     st.markdown(
-        "<p style='color:#667085; text-align:center; padding-top:8px;'>Features</p>",
+        "<p style='color:#667085;padding-top:8px;'>Features</p>",
         unsafe_allow_html=True
     )
 
 with nav4:
     st.markdown(
-        "<p style='color:#667085; text-align:center; padding-top:8px;'>Templates</p>",
+        "<p style='color:#667085;padding-top:8px;'>Templates</p>",
         unsafe_allow_html=True
     )
-
 
 st.divider()
 
 
-# =====================================================
+# =========================
 # HERO SECTION
-# =====================================================
+# =========================
 
-left, right = st.columns([1.15, 0.85], gap="large")
+left, right = st.columns([1.1, 0.9], gap="large")
 
 with left:
-
     st.markdown("""
     <div class="hero">
         <span class="eyebrow">YOUR CAREER JOURNEY STARTS HERE</span>
-
         <h1>Build a CV<br>That Opens Doors.</h1>
-
         <p>
             Your experience deserves a professional presentation.
             Create a clean, ATS-friendly CV that tells your story
@@ -321,19 +284,17 @@ with left:
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+    st.write("")
 
     st.page_link(
-        "pages/1_CV_Builder.py",
+        "pages/page1.py",
         label="Create My CV →",
         icon=":material/description:"
     )
 
     st.caption("Simple. Professional. Ready for your next opportunity.")
 
-
 with right:
-
     st.markdown("""
     <div style="
         background:#F2F7FC;
@@ -343,7 +304,7 @@ with right:
         border:1px solid #DCEAF7;
     ">
         <div style="
-            background:#FFFFFF;
+            background:white;
             border-radius:12px;
             padding:25px;
             box-shadow:0 8px 25px rgba(36,71,107,0.08);
@@ -354,9 +315,7 @@ with right:
                 font-weight:800;
                 border-bottom:2px solid #638DB8;
                 padding-bottom:12px;
-            ">
-                YOUR NAME
-            </div>
+            ">YOUR NAME</div>
 
             <div style="font-size:9px;color:#667085;margin-top:8px;">
                 email@example.com | +62 812 3456 7890
@@ -382,25 +341,19 @@ with right:
             </div>
             <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:8px;"></div>
         </div>
-        <div style="
-            text-align:center;
-            color:#638DB8;
-            font-size:12px;
-            font-weight:700;
-            margin-top:15px;
-        ">
+        <div style="text-align:center;color:#638DB8;font-size:12px;font-weight:700;margin-top:15px;">
             YOUR NEXT OPPORTUNITY STARTS HERE
         </div>
     </div>
     """, unsafe_allow_html=True)
 
 
-st.markdown("<div style='height:45px'></div>", unsafe_allow_html=True)
+st.markdown("<br><br>", unsafe_allow_html=True)
 
 
-# =====================================================
-# FEATURES SECTION
-# =====================================================
+# =========================
+# FEATURES
+# =========================
 
 st.markdown(
     '<div class="section-title">Everything You Need to Stand Out</div>',
@@ -414,30 +367,30 @@ st.markdown(
 
 features = [
     ("📄", "ATS-Friendly CV", "Create clean, structured resumes designed for easy system readability."),
-    ("🎨", "Professional Templates", "Choose from carefully designed and professional CV layouts."),
+    ("🎨", "Professional Templates", "Choose from carefully designed professional CV layouts."),
     ("🔎", "ATS Checker", "Review your CV structure, content, and important keywords."),
     ("⬇️", "Easy Download", "Export your finished CV into convenient document formats.")
 ]
 
 cols = st.columns(4)
 
-for col, feature in zip(cols, features):
+for col, item in zip(cols, features):
     with col:
         st.markdown(f"""
         <div class="feature-card">
-            <div class="feature-icon">{feature[0]}</div>
-            <h3>{feature[1]}</h3>
-            <p>{feature[2]}</p>
+            <div class="feature-icon">{item[0]}</div>
+            <h3>{item[1]}</h3>
+            <p>{item[2]}</p>
         </div>
         """, unsafe_allow_html=True)
 
 
-st.markdown("<div style='height:55px'></div>", unsafe_allow_html=True)
+st.markdown("<br><br>", unsafe_allow_html=True)
 
 
-# =====================================================
-# TEMPLATES SECTION
-# =====================================================
+# =========================
+# TEMPLATES
+# =========================
 
 st.markdown(
     '<div class="section-title">Find Your Perfect CV Style</div>',
@@ -455,12 +408,10 @@ templates = [
     ("Executive", "A polished layout for experienced professionals.")
 ]
 
-template_cols = st.columns(3)
+cols = st.columns(3)
 
-for col, template in zip(template_cols, templates):
-
+for col, template in zip(cols, templates):
     with col:
-
         st.markdown(f"""
         <div class="template-card">
             <div class="template-paper">
@@ -468,34 +419,31 @@ for col, template in zip(template_cols, templates):
                 <div style="font-size:8px;color:#667085;margin-top:6px;">
                     email@example.com | Phone Number
                 </div>
-
                 <div class="paper-heading">PROFESSIONAL SUMMARY</div>
                 <div class="paper-line"></div>
                 <div class="paper-line" style="width:80%;"></div>
-
                 <div class="paper-heading">EXPERIENCE</div>
                 <div class="paper-line"></div>
                 <div class="paper-line" style="width:90%;"></div>
-
                 <div class="paper-heading">EDUCATION</div>
                 <div class="paper-line" style="width:75%;"></div>
             </div>
-            <h4 style="color:#24476B;margin:14px 0 5px 0;font-size:16px;">
+            <h4 style="color:#24476B;font-size:16px;margin:14px 0 5px;">
                 {template[0]}
             </h4>
-            <p style="color:#667085;font-size:12px;margin:0;">
+            <p style="color:#667085;font-size:12px;">
                 {template[1]}
             </p>
         </div>
         """, unsafe_allow_html=True)
 
 
-st.markdown("<div style='height:55px'></div>", unsafe_allow_html=True)
+st.markdown("<br><br>", unsafe_allow_html=True)
 
 
-# =====================================================
+# =========================
 # HOW IT WORKS
-# =====================================================
+# =========================
 
 st.markdown(
     '<div class="section-title">Create Your CV in 3 Simple Steps</div>',
@@ -513,10 +461,9 @@ steps = [
     ("03", "Download Your CV", "Review your resume and download your finished document.")
 ]
 
-step_cols = st.columns(3)
+cols = st.columns(3)
 
-for col, step in zip(step_cols, steps):
-
+for col, step in zip(cols, steps):
     with col:
         st.markdown(f"""
         <div class="step-card">
@@ -527,12 +474,12 @@ for col, step in zip(step_cols, steps):
         """, unsafe_allow_html=True)
 
 
-st.markdown("<div style='height:45px'></div>", unsafe_allow_html=True)
+st.markdown("<br><br>", unsafe_allow_html=True)
 
 
-# =====================================================
+# =========================
 # CALL TO ACTION
-# =====================================================
+# =========================
 
 st.markdown("""
 <div class="cta">
@@ -544,28 +491,25 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+st.write("")
+
 st.page_link(
-    "pages/1_CV_Builder.py",
+    "pages/page1.py",
     label="Start Building Your CV →",
     icon=":material/arrow_forward:"
 )
 
 
-# =====================================================
+# =========================
 # FOOTER
-# =====================================================
+# =========================
 
 st.markdown("""
 <div class="footer">
-    <div style="font-size:19px;font-weight:800;color:#24476B;">
+    <div style="font-size:20px;font-weight:800;color:#24476B;">
         BloomCV.
     </div>
-    <p>
-        Build your future, one CV at a time.
-    </p>
-    <p>
-        © 2026 BloomCV. Made to support your next career journey.
-    </p>
+    <p>Build your future, one CV at a time.</p>
+    <p>© 2026 BloomCV. Made to support your next career journey.</p>
 </div>
 """, unsafe_allow_html=True)
-
