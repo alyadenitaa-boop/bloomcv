@@ -23,7 +23,7 @@ user = st.session_state.auth_user
 user_email = getattr(user, "email", "User")
 
 # =========================================================
-# 3. BRAND COLORS & CSS
+# 3. CUSTOM CSS
 # =========================================================
 
 st.markdown("""
@@ -45,7 +45,7 @@ header[data-testid="stHeader"] {
 
 div[data-testid="stAppViewContainer"] section.main
 > div.block-container {
-    max-width: 1250px;
+    max-width: 1450px;
     padding-top: 1.5rem;
     padding-bottom: 3rem;
     padding-left: 2rem;
@@ -68,7 +68,11 @@ div[data-testid="stAppViewContainer"] section.main
 /* PAGE HERO */
 
 .page-hero {
-    background: linear-gradient(120deg, #DCEAF7, #A9C8E8);
+    background: linear-gradient(
+        120deg,
+        #DCEAF7,
+        #A9C8E8
+    );
     padding: 45px 40px;
     border-radius: 22px;
     margin: 25px 0 35px;
@@ -115,15 +119,19 @@ div[data-testid="stAppViewContainer"] section.main
     margin-bottom: 24px;
 }
 
-/* FEATURE CARD */
+/* FEATURE CARDS - UNIFORM SIZE */
 
 .feature-card {
     background: #FFFFFF;
     border: 1px solid #E2ECF5;
     border-radius: 17px;
     padding: 25px;
+    height: 245px;
     min-height: 245px;
+    box-sizing: border-box;
     margin-bottom: 15px;
+    display: flex;
+    flex-direction: column;
     transition: all 0.2s ease;
 }
 
@@ -136,6 +144,7 @@ div[data-testid="stAppViewContainer"] section.main
 .feature-icon {
     width: 53px;
     height: 53px;
+    flex-shrink: 0;
     background: #F2F7FC;
     border-radius: 14px;
     display: flex;
@@ -149,13 +158,15 @@ div[data-testid="stAppViewContainer"] section.main
     color: #24476B;
     font-size: 18px;
     font-weight: 700;
-    margin-bottom: 9px;
+    margin: 0 0 9px 0;
+    min-height: 27px;
 }
 
 .feature-card p {
     color: #718096;
     font-size: 13px;
     line-height: 1.8;
+    margin: 0;
 }
 
 .feature-tag {
@@ -166,10 +177,11 @@ div[data-testid="stAppViewContainer"] section.main
     border-radius: 20px;
     font-size: 11px;
     font-weight: 700;
-    margin-top: 10px;
+    margin-top: auto;
+    align-self: flex-start;
 }
 
-/* TEMPLATE CARD */
+/* TEMPLATE CARDS */
 
 .template-card {
     background: white;
@@ -177,6 +189,8 @@ div[data-testid="stAppViewContainer"] section.main
     border-radius: 16px;
     padding: 22px;
     min-height: 175px;
+    height: 175px;
+    box-sizing: border-box;
 }
 
 .template-card h3 {
@@ -241,9 +255,10 @@ div.stButton > button[kind="primary"]:hover {
     line-height: 1.8;
 }
 
-/* MOBILE */
+/* MOBILE RESPONSIVE */
 
 @media (max-width: 768px) {
+
     div[data-testid="stAppViewContainer"] section.main
     > div.block-container {
         padding: 1rem 1rem 2rem;
@@ -271,8 +286,14 @@ div.stButton > button[kind="primary"]:hover {
     }
 
     .feature-card {
-        min-height: auto;
+        height: auto;
+        min-height: 220px;
         padding: 21px;
+    }
+
+    .template-card {
+        height: auto;
+        min-height: 175px;
     }
 }
 </style>
@@ -431,13 +452,17 @@ features = [
 ]
 
 for start in range(0, len(features), 2):
+
     row = features[start:start + 2]
     columns = st.columns(2)
 
     for column, feature in zip(columns, row):
+
         with column:
+
             st.markdown(f"""
             <div class="feature-card">
+
                 <div class="feature-icon">
                     {feature['icon']}
                 </div>
@@ -449,6 +474,7 @@ for start in range(0, len(features), 2):
                 <span class="feature-tag">
                     {feature['tag']}
                 </span>
+
             </div>
             """, unsafe_allow_html=True)
 
@@ -505,14 +531,20 @@ templates = [
 template_columns = st.columns(3)
 
 for column, template in zip(template_columns, templates):
+
     with column:
+
         st.markdown(f"""
         <div class="template-card">
+
             <div style="font-size:30px;margin-bottom:12px">
                 {template['icon']}
             </div>
+
             <h3>{template['name']}</h3>
+
             <p>{template['description']}</p>
+
         </div>
         """, unsafe_allow_html=True)
 
@@ -542,9 +574,12 @@ steps = [
 step_columns = st.columns(4)
 
 for column, step in zip(step_columns, steps):
+
     with column:
+
         st.markdown(f"""
         <div class="template-card">
+
             <div style="
                 color:#638DB8;
                 font-size:25px;
@@ -557,6 +592,7 @@ for column, step in zip(step_columns, steps):
             <h3>{step[1]}</h3>
 
             <p>{step[2]}</p>
+
         </div>
         """, unsafe_allow_html=True)
 
@@ -566,6 +602,7 @@ for column, step in zip(step_columns, steps):
 
 st.markdown("""
 <div class="info-box">
+
     <h4>💡 A Note About BloomCV</h4>
 
     <p>
@@ -576,6 +613,7 @@ st.markdown("""
         Always ensure that your CV accurately represents your
         qualifications and experience.
     </p>
+
 </div>
 """, unsafe_allow_html=True)
 
@@ -590,6 +628,7 @@ st.markdown("""
     padding:35px 25px;
     text-align:center;
 ">
+
     <h2 style="color:white;font-weight:800">
         Ready to Create Your CV?
     </h2>
@@ -597,6 +636,7 @@ st.markdown("""
     <p style="color:#DCEAF7;font-size:14px">
         Start building a professional CV with BloomCV today.
     </p>
+
 </div>
 """, unsafe_allow_html=True)
 
@@ -613,13 +653,18 @@ if st.button(
 
 st.markdown("""
 <div class="footer">
+
     <strong style="color:#24476B;font-size:17px">
         🌸 BloomCV
     </strong>
+
     <br>
+
     Build your future, one CV at a time.
+
     <br><br>
+
     © 2026 BloomCV. All rights reserved.
+
 </div>
 """, unsafe_allow_html=True)
-
