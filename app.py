@@ -4,6 +4,7 @@ import sqlite3
 import json
 import re
 import io
+import time
 from datetime import datetime
 from html import escape
 
@@ -17,9 +18,7 @@ from docx.oxml.ns import qn
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, HRFlowable
-)
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
 from reportlab.lib.units import cm
 
 
@@ -183,7 +182,9 @@ DEFAULTS = {
     "builder_draft": {},
     "builder_template": TEMPLATES[0],
     "ai_result": "",
-    "ai_result_target": None
+    "ai_result_target": None,
+    "assistant_result": "",
+    "assistant_generation": 0
 }
 
 for key, value in DEFAULTS.items():
@@ -201,17 +202,22 @@ def safe_text(value):
 
 def normalize_entries(data, key):
     value = data.get(key, [])
+
     if isinstance(value, list):
         return [x for x in value if isinstance(x, dict)]
+
     if isinstance(value, str) and value.strip():
         return [{"description": value.strip()}]
+
     return []
 
 
 def normalize_data(data):
     result = dict(data or {})
+
     for key in SECTIONS:
         result[key] = normalize_entries(result, key)
+
     return result
 
 
@@ -222,15 +228,21 @@ def extract_uploaded_text(file):
     try:
         if file.name.lower().endswith(".pdf"):
             reader = PdfReader(file)
-            return "\n".join(p.extract_text() or "" for p in reader.pages)
+            return "\n".join(
+                page.extract_text() or ""
+                for page in reader.pages
+            )
 
         if file.name.lower().endswith(".docx"):
             doc = Document(file)
             texts = [p.text for p in doc.paragraphs]
+
             for table in doc.tables:
                 for row in table.rows:
                     texts.extend(cell.text for cell in row.cells)
+
             return "\n".join(texts)
+
     except Exception:
         return ""
 
@@ -238,7 +250,7 @@ def extract_uploaded_text(file):
 
 
 # =========================================================
-# 4. GEMINI AI
+# 4. GEMINI API
 # =========================================================
 
 def get_ai_client():
@@ -246,42 +258,78 @@ def get_ai_client():
 
     if not api_key:
         raise ValueError(
-            "GEMINI_API_KEY belum ditemukan di Streamlit Secrets."
+            "GEMINI_API_KEY belum ditemukan di Streamlit Secrets. "
+            "Tambahkan API key pada Settings > Secrets."
         )
 
     return genai.Client(api_key=api_key)
 
 
+def is_temporary_error(error):
+    message = str(error).lower()
+
+    temporary_terms = [
+        "503",
+        "unavailable",
+        "high demand",
+        "overloaded",
+        "429",
+        "resource_exhausted",
+        "500",
+        "502",
+        "504",
+        "internal server error",
+        "deadline exceeded",
+        "temporarily"
+    ]
+
+    return any(term in message for term in temporary_terms)
+
+
 def generate_ai_content(task, prompt, language="English"):
+
     if not safe_text(prompt):
         raise ValueError("Please provide information first.")
 
     client = get_ai_client()
 
-    model = st.secrets.get(
-        "GEMINI_MODEL",
-        "gemini-2.5-flash"
-    )
+    # Primary and backup models
+    models = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash"
+    ]
 
     instructions = """
 You are BloomCV AI, a professional CV writing assistant.
 
-Write professional, accurate, concise, ATS-friendly CV content.
+Your responsibility is to help users create accurate,
+professional, concise, and ATS-friendly CV content.
 
-Rules:
-- Never invent experience, education, skills, qualifications,
-  achievements, metrics, or responsibilities.
-- Use only information supplied by the user.
-- Do not fabricate numbers or percentages.
-- Improve grammar, clarity, structure, and professional tone.
-- Use action verbs where appropriate.
-- Follow the requested language.
-- Return only the final CV content.
+STRICT RULES:
+1. Never invent work experience.
+2. Never invent education or qualifications.
+3. Never invent skills or certifications.
+4. Never fabricate achievements, metrics, or percentages.
+5. Use only information supplied by the user.
+6. Improve grammar, clarity, and professional tone.
+7. Use strong action verbs when appropriate.
+8. Keep CV writing concise and easy to scan.
+9. Follow the requested language.
+10. If information is insufficient, do not make assumptions.
+11. Return only the final CV content.
 """
 
-    response = client.models.generate_content(
-        model=model,
-        contents=f"""
+    errors = []
+
+    for model in models:
+
+        # Retry each model up to two times for temporary failures.
+        for attempt in range(2):
+
+            try:
+                response = client.models.generate_content(
+                    model=model,
+                    contents=f"""
 {instructions}
 
 TASK:
@@ -293,14 +341,41 @@ LANGUAGE:
 USER INFORMATION:
 {prompt}
 """
+                )
+
+                result = getattr(response, "text", None)
+
+                if result and result.strip():
+                    return result.strip()
+
+                errors.append(
+                    f"{model}: empty response"
+                )
+                break
+
+            except Exception as e:
+
+                errors.append(f"{model}: {str(e)}")
+
+                if is_temporary_error(e) and attempt == 0:
+                    time.sleep(2)
+                    continue
+
+                # Try the backup model for temporary failures.
+                if is_temporary_error(e):
+                    break
+
+                # Do not repeatedly retry invalid key,
+                # permission, or other configuration errors.
+                raise RuntimeError(
+                    f"Gemini API error ({model}): {str(e)}"
+                ) from e
+
+    raise RuntimeError(
+        "Gemini sedang tidak tersedia atau kuota model telah tercapai. "
+        "Silakan coba beberapa saat lagi. "
+        + " | ".join(errors)
     )
-
-    result = getattr(response, "text", None)
-
-    if not result:
-        raise ValueError("Gemini tidak menghasilkan teks.")
-
-    return result.strip()
 
 
 # =========================================================
@@ -526,7 +601,7 @@ st.divider()
 
 
 # =========================================================
-# 7. CV PDF EXPORT
+# 7. PDF EXPORT
 # =========================================================
 
 def create_cv_pdf(data, template):
@@ -588,6 +663,7 @@ def create_cv_pdf(data, template):
     story = []
 
     name = escape(safe_text(data.get("name", "Your Name")))
+
     contact = escape(" | ".join(filter(None, [
         safe_text(data.get("email")),
         safe_text(data.get("phone")),
@@ -596,12 +672,12 @@ def create_cv_pdf(data, template):
     ])))
 
     if template == "Executive":
-        header_style = ParagraphStyle(
+        executive_style = ParagraphStyle(
             "ExecutiveName",
             parent=name_style,
             textColor=colors.white
         )
-        story.append(Paragraph(name, header_style))
+        story.append(Paragraph(name, executive_style))
         story.append(Paragraph(contact, small_style))
         story.append(HRFlowable(
             width="100%", thickness=3,
@@ -613,7 +689,9 @@ def create_cv_pdf(data, template):
         story.append(HRFlowable(
             width="100%",
             thickness=1 if template == "Modern Minimalist" else 2,
-            color=colors.HexColor(SOFT if template == "Modern Minimalist" else NAVY)
+            color=colors.HexColor(
+                SOFT if template == "Modern Minimalist" else NAVY
+            )
         ))
 
     if safe_text(data.get("summary")):
@@ -623,41 +701,49 @@ def create_cv_pdf(data, template):
             body_style
         ))
 
-    for key, section in SECTIONS.items():
+    for key, config in SECTIONS.items():
         entries = data.get(key, [])
+
         if not entries:
             continue
 
         story.append(Paragraph(
-            escape(section["title"].upper()),
+            escape(config["title"].upper()),
             heading_style
         ))
 
         for item in entries:
-            fields = [
+            values = [
                 safe_text(item.get(field))
-                for field, _ in section["fields"]
+                for field, _ in config["fields"]
                 if safe_text(item.get(field))
             ]
 
-            if fields:
+            if not values:
+                continue
+
+            story.append(Paragraph(
+                f"<b>{escape(values[0])}</b>",
+                body_style
+            ))
+
+            for value in values[1:]:
                 story.append(Paragraph(
-                    f"<b>{escape(fields[0])}</b>",
+                    escape(value).replace("\n", "<br/>"),
                     body_style
                 ))
-                for value in fields[1:]:
-                    story.append(Paragraph(
-                        escape(value).replace("\n", "<br/>"),
-                        body_style
-                    ))
-                story.append(Spacer(1, 5))
+
+            story.append(Spacer(1, 5))
 
     if safe_text(data.get("skills")):
         story.append(Paragraph("SKILLS", heading_style))
+
         skills = [
-            x.strip() for x in re.split(r"[,;\n]", data["skills"])
+            x.strip()
+            for x in re.split(r"[,;\n]", data["skills"])
             if x.strip()
         ]
+
         story.append(Paragraph(
             " | ".join(escape(x) for x in skills),
             body_style
@@ -698,6 +784,7 @@ def create_cv_docx(data):
     ]))
 
     p = doc.add_paragraph(contact)
+
     for run in p.runs:
         run.font.size = Pt(9)
         run.font.color.rgb = RGBColor(113, 128, 150)
@@ -706,13 +793,15 @@ def create_cv_docx(data):
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(10)
         p.paragraph_format.space_after = Pt(4)
+
         r = p.add_run(title.upper())
         r.bold = True
         r.font.size = Pt(10)
-        r.font.color.rgb = RGBColor(
-            99, 141, 184
-            if template == "Modern Minimalist" else 36
-        )
+
+        if template == "Modern Minimalist":
+            r.font.color.rgb = RGBColor(99, 141, 184)
+        else:
+            r.font.color.rgb = RGBColor(36, 71, 107)
 
     if safe_text(data.get("summary")):
         add_heading("Professional Summary")
@@ -720,6 +809,7 @@ def create_cv_docx(data):
 
     for key, config in SECTIONS.items():
         entries = data.get(key, [])
+
         if not entries:
             continue
 
@@ -760,6 +850,7 @@ def render_cv_preview(data, template):
     data = normalize_data(data)
 
     name = escape(safe_text(data.get("name", "Your Name")))
+
     contact = escape(" | ".join(filter(None, [
         safe_text(data.get("email")),
         safe_text(data.get("phone")),
@@ -769,19 +860,26 @@ def render_cv_preview(data, template):
 
     header_bg = NAVY if template == "Executive" else "#FFFFFF"
     header_color = "#FFFFFF" if template == "Executive" else NAVY
+
     border = (
         "border-left:5px solid #A9C8E8"
         if template == "Modern Minimalist"
         else "border-bottom:3px solid #24476B"
     )
 
+    contact_color = (
+        "#DCEAF7" if template == "Executive" else "#718096"
+    )
+
     st.markdown(f"""
-    <div style="background:{header_bg};padding:28px;
-        border-radius:10px;{border};margin-bottom:15px">
+    <div style="
+        background:{header_bg};
+        padding:28px;
+        border-radius:10px;
+        {border};
+        margin-bottom:15px">
         <h1 style="color:{header_color};margin:0">{name}</h1>
-        <p style="color:{'#DCEAF7' if template == 'Executive' else '#718096'}">
-            {contact}
-        </p>
+        <p style="color:{contact_color}">{contact}</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -794,6 +892,7 @@ def render_cv_preview(data, template):
 
     for key, config in SECTIONS.items():
         entries = data.get(key, [])
+
         if not entries:
             continue
 
@@ -820,7 +919,7 @@ def render_cv_preview(data, template):
 
 
 # =========================================================
-# 10. BUILDER STATE
+# 10. BUILDER STATE AND AI RESULT
 # =========================================================
 
 def reset_builder(data=None, editing_id=None, title=""):
@@ -859,11 +958,14 @@ def initialize_builder():
             }
             for item in data.get(key, [])
         ]
+
         if not draft[key]:
             draft[key] = [{}]
 
     st.session_state.builder_draft = draft
-    st.session_state.builder_template = data.get("template", TEMPLATES[0])
+    st.session_state.builder_template = data.get(
+        "template", TEMPLATES[0]
+    )
     st.session_state.builder_initialized = True
 
 
@@ -885,6 +987,7 @@ def render_ai_result():
     )
 
     if st.button("Use This Content", type="primary"):
+
         if target:
             section, index = target
 
@@ -893,6 +996,7 @@ def render_ai_result():
 
             elif section == "experience":
                 entries = st.session_state.builder_draft["experience"]
+
                 if index < len(entries):
                     entries[index]["description"] = edited
 
@@ -911,6 +1015,7 @@ def render_entry_section(key):
     st.subheader(config["title"])
 
     for index, item in enumerate(entries):
+
         with st.container(border=True):
             st.markdown(f"**{config['title']} {index + 1}**")
 
@@ -932,10 +1037,12 @@ def render_entry_section(key):
                     )
 
             if key == "experience":
+
                 if st.button(
                     "✨ Improve this experience with AI",
                     key=f"ai_experience_{token}_{index}"
                 ):
+
                     source = "\n".join(
                         f"{label}: {safe_text(item.get(field))}"
                         for field, label in config["fields"]
@@ -955,6 +1062,7 @@ def render_entry_section(key):
                         st.session_state.ai_result_target = (
                             "experience", index
                         )
+
                     except Exception as e:
                         st.error(f"AI error: {e}")
 
@@ -992,7 +1100,11 @@ if st.session_state.page == "home":
     c1, c2 = st.columns(2)
 
     with c1:
-        if st.button("Create Your CV →", type="primary", use_container_width=True):
+        if st.button(
+            "Create Your CV →",
+            type="primary",
+            use_container_width=True
+        ):
             reset_builder()
             navigate("builder")
             st.rerun()
@@ -1016,6 +1128,7 @@ if st.session_state.page == "home":
     ]
 
     cols = st.columns(5)
+
     for col, item in zip(cols, features):
         with col:
             st.markdown(f"""
@@ -1073,7 +1186,9 @@ elif st.session_state.page == "features":
         </div>
         """, unsafe_allow_html=True)
 
-    st.info("BloomCV provides preliminary CV analysis, not official ATS results.")
+    st.info(
+        "BloomCV provides preliminary CV analysis, not official ATS results."
+    )
 
 
 # =========================================================
@@ -1116,7 +1231,8 @@ elif st.session_state.page == "builder":
         )
         draft["linkedin"] = st.text_input(
             "LinkedIn / Portfolio URL",
-            draft["linkedin"], key=f"linkedin_{token}"
+            draft["linkedin"],
+            key=f"linkedin_{token}"
         )
         draft["language"] = st.selectbox(
             "CV Language",
@@ -1136,6 +1252,7 @@ elif st.session_state.page == "builder":
     )
 
     if st.button("✨ Generate Professional Summary with AI"):
+
         source = f"""
 Name: {draft['name']}
 Education: {json.dumps(draft['education'], ensure_ascii=False)}
@@ -1210,13 +1327,16 @@ Current summary: {draft['summary']}
 
         for key, config in SECTIONS.items():
             valid = []
+
             for item in draft[key]:
                 cleaned = {
                     field: safe_text(item.get(field))
                     for field, _ in config["fields"]
                 }
+
                 if any(cleaned.values()):
                     valid.append(cleaned)
+
             data[key] = valid
 
         st.session_state.cv_data = data
@@ -1260,7 +1380,8 @@ Current summary: {draft['summary']}
 
         default_title = (
             st.session_state.editing_title
-            if editing_id else safe_text(data.get("name")) + " - CV"
+            if editing_id
+            else safe_text(data.get("name")) + " - CV"
         )
 
         title = st.text_input(
@@ -1270,7 +1391,12 @@ Current summary: {draft['summary']}
         )
 
         if editing_id:
-            if st.button("Update CV", type="primary", use_container_width=True):
+
+            if st.button(
+                "Update CV",
+                type="primary",
+                use_container_width=True
+            ):
                 if not safe_text(title):
                     st.warning("Please enter a CV name.")
                 else:
@@ -1285,7 +1411,12 @@ Current summary: {draft['summary']}
                 st.rerun()
 
         else:
-            if st.button("Save to My CV", type="primary", use_container_width=True):
+
+            if st.button(
+                "Save to My CV",
+                type="primary",
+                use_container_width=True
+            ):
                 if not safe_text(title):
                     st.warning("Please enter a CV name.")
                 else:
@@ -1335,6 +1466,7 @@ elif st.session_state.page == "assistant":
     )
 
     if task == "Professional Summary":
+
         background = st.text_area("Educational Background")
         experience = st.text_area("Work / Organization Experience")
         skills = st.text_area("Skills and Strengths")
@@ -1348,10 +1480,12 @@ Career Objective: {objective}
 """
 
     elif task == "Work Experience":
+
         position = st.text_input("Job Title")
         company = st.text_input("Company Name")
         responsibilities = st.text_area(
-            "Responsibilities and Achievements", height=160
+            "Responsibilities and Achievements",
+            height=160
         )
 
         prompt = f"""
@@ -1361,10 +1495,12 @@ Responsibilities: {responsibilities}
 """
 
     elif task == "Organization Experience":
+
         organization = st.text_input("Organization Name")
         role = st.text_input("Your Position")
         responsibilities = st.text_area(
-            "Activities and Responsibilities", height=160
+            "Activities and Responsibilities",
+            height=160
         )
 
         prompt = f"""
@@ -1374,10 +1510,12 @@ Responsibilities: {responsibilities}
 """
 
     elif task == "Project Description":
+
         project = st.text_input("Project Name")
         role = st.text_input("Your Role")
         description = st.text_area(
-            "Project Description and Results", height=160
+            "Project Description and Results",
+            height=160
         )
 
         prompt = f"""
@@ -1387,40 +1525,47 @@ Description: {description}
 """
 
     else:
+
         prompt = st.text_area(
             "Your Existing CV Content",
             height=200,
             placeholder="Paste your existing writing here..."
         )
 
-    if st.button("✨ Generate with AI", type="primary", use_container_width=True):
+    if st.button(
+        "✨ Generate with AI",
+        type="primary",
+        use_container_width=True
+    ):
 
         if not safe_text(prompt):
             st.warning("Please complete at least one information field.")
+
         else:
             try:
                 with st.spinner("BloomCV AI is writing..."):
-                    result = generate_ai_content(task, prompt, language)
+                    result = generate_ai_content(
+                        task,
+                        prompt,
+                        language
+                    )
 
-                st.session_state.ai_result = result
-                st.session_state.ai_result_target = ("standalone", None)
+                st.session_state.assistant_result = result
+                st.session_state.assistant_generation += 1
 
             except Exception as e:
                 st.error(f"AI request failed: {e}")
 
-    if (
-        st.session_state.ai_result
-        and st.session_state.ai_result_target
-        and st.session_state.ai_result_target[0] == "standalone"
-    ):
+    if st.session_state.assistant_result:
+
         st.divider()
         st.subheader("Your Generated Content")
 
         edited = st.text_area(
             "Review and edit your result",
-            value=st.session_state.ai_result,
+            value=st.session_state.assistant_result,
             height=250,
-            key="assistant_result_editor"
+            key=f"assistant_result_{st.session_state.assistant_generation}"
         )
 
         st.download_button(
@@ -1432,8 +1577,8 @@ Description: {description}
         )
 
         st.caption(
-            "Review all AI-generated content and verify that it accurately "
-            "reflects your real experience."
+            "Review all AI-generated content and verify that "
+            "it accurately reflects your real experience."
         )
 
 
@@ -1444,7 +1589,10 @@ Description: {description}
 elif st.session_state.page == "ats":
 
     st.title("ATS Checker")
-    st.write("Review your CV and identify areas that may need improvement.")
+
+    st.write(
+        "Review your CV and identify areas that may need improvement."
+    )
 
     uploaded = st.file_uploader(
         "Upload your CV",
@@ -1461,6 +1609,7 @@ elif st.session_state.page == "ats":
 
         if uploaded is None:
             st.warning("Please upload your CV first.")
+
         else:
             text = extract_uploaded_text(uploaded)
 
@@ -1468,6 +1617,7 @@ elif st.session_state.page == "ats":
                 st.error(
                     "Could not extract text. Scanned PDFs may require OCR."
                 )
+
             else:
                 lower = text.lower()
 
@@ -1497,14 +1647,19 @@ elif st.session_state.page == "ats":
 
                 word_count = len(text.split())
 
-                section_score = sum(results.values()) / len(results) * 60
+                section_score = (
+                    sum(results.values()) / len(results) * 60
+                )
+
                 contact_score = (
                     (20 if email_found else 0) +
                     (10 if phone_found else 0)
                 )
+
                 length_score = (
                     10 if 250 <= word_count <= 900
-                    else 5 if word_count >= 100 else 0
+                    else 5 if word_count >= 100
+                    else 0
                 )
 
                 total_score = round(
@@ -1515,6 +1670,7 @@ elif st.session_state.page == "ats":
                 st.subheader("Analysis Results")
 
                 a, b, c = st.columns(3)
+
                 a.metric("Preliminary Score", f"{total_score}/100")
                 b.metric("Word Count", word_count)
                 c.metric(
@@ -1545,13 +1701,17 @@ elif st.session_state.page == "ats":
                 elif word_count > 900:
                     st.warning("Consider making your CV more concise.")
                 else:
-                    st.success("Your CV length is within the suggested range.")
+                    st.success(
+                        "Your CV length is within the suggested range."
+                    )
 
                 if jd.strip():
+
                     jd_words = set(re.findall(
                         r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b",
                         jd.lower()
                     ))
+
                     cv_words = set(re.findall(
                         r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b",
                         lower
@@ -1575,10 +1735,18 @@ elif st.session_state.page == "ats":
 
                     st.subheader("Job Description Keywords")
                     st.metric("Keyword Overlap", f"{score:.1f}%")
+
                     st.write("**Matched keywords:**")
-                    st.write(", ".join(sorted(matched)) or "No matches found.")
+                    st.write(
+                        ", ".join(sorted(matched))
+                        or "No matches found."
+                    )
+
                     st.write("**Potentially missing keywords:**")
-                    st.write(", ".join(sorted(missing)) or "No major missing terms.")
+                    st.write(
+                        ", ".join(sorted(missing))
+                        or "No major missing terms."
+                    )
 
                 st.info(
                     "This is a rule-based preliminary assessment, "
@@ -1608,12 +1776,18 @@ elif st.session_state.page == "matcher":
     position = st.text_input("Job Position")
     company = st.text_input("Company Name")
 
-    jd = st.text_area("Paste the Job Description", height=220)
+    jd = st.text_area(
+        "Paste the Job Description",
+        height=220
+    )
 
     if st.button("Match My CV", type="primary"):
 
         if uploaded is None or not jd.strip():
-            st.warning("Please upload your CV and enter a job description.")
+            st.warning(
+                "Please upload your CV and enter a job description."
+            )
+
         else:
             cv_text = extract_uploaded_text(uploaded).lower()
 
@@ -1621,6 +1795,7 @@ elif st.session_state.page == "matcher":
                 st.error(
                     "Could not extract CV text. Scanned PDFs may require OCR."
                 )
+
             else:
                 stopwords = {
                     "the", "and", "for", "with", "from", "this",
@@ -1674,24 +1849,30 @@ elif st.session_state.page == "matcher":
                 skill_results = {}
 
                 for category, skills in skill_categories.items():
+
                     relevant = [
                         skill for skill in skills
                         if skill in jd.lower()
                     ]
+
                     found = [
                         skill for skill in relevant
                         if skill in cv_text
                     ]
+
                     skill_results[category] = {
                         "relevant": relevant,
                         "found": found
                     }
 
                 relevant_count = sum(
-                    len(x["relevant"]) for x in skill_results.values()
+                    len(x["relevant"])
+                    for x in skill_results.values()
                 )
+
                 found_count = sum(
-                    len(x["found"]) for x in skill_results.values()
+                    len(x["found"])
+                    for x in skill_results.values()
                 )
 
                 skill_score = (
@@ -1708,10 +1889,12 @@ elif st.session_state.page == "matcher":
 
                 if position:
                     st.write(f"**Position:** {position}")
+
                 if company:
                     st.write(f"**Company:** {company}")
 
                 a, b, c = st.columns(3)
+
                 a.metric("Overall Match", f"{overall_score}%")
                 b.metric("Keyword Match", f"{keyword_score:.1f}%")
                 c.metric("Skill Match", f"{skill_score:.1f}%")
@@ -1719,24 +1902,35 @@ elif st.session_state.page == "matcher":
                 st.progress(overall_score / 100)
 
                 st.subheader("Matched Keywords")
-                st.success(", ".join(sorted(matched)) or "No matches found.")
+                st.success(
+                    ", ".join(sorted(matched))
+                    if matched else "No matches found."
+                )
 
                 st.subheader("Potentially Missing Keywords")
-                st.warning(", ".join(sorted(missing)) or "No missing keywords.")
+                st.warning(
+                    ", ".join(sorted(missing))
+                    if missing else "No missing keywords."
+                )
 
                 st.subheader("Skill Category Analysis")
 
                 for category, result in skill_results.items():
+
                     with st.expander(category):
+
                         st.write("**Skills in job description:**")
                         st.write(
                             ", ".join(result["relevant"])
-                            or "No relevant skills found."
+                            if result["relevant"]
+                            else "No relevant skills found."
                         )
+
                         st.write("**Skills found in your CV:**")
                         st.write(
                             ", ".join(result["found"])
-                            or "No matches found."
+                            if result["found"]
+                            else "No matches found."
                         )
 
                 st.subheader("Recommendations")
@@ -1746,11 +1940,13 @@ elif st.session_state.page == "matcher":
                         "Your CV has relatively strong keyword overlap "
                         "with this job description."
                     )
+
                 elif overall_score >= 50:
                     st.info(
                         "Consider strengthening your CV with relevant "
                         "experience and skills."
                     )
+
                 else:
                     st.warning(
                         "Your CV currently has limited keyword overlap. "
@@ -1777,6 +1973,7 @@ elif st.session_state.page == "mycv":
     )
 
     records = get_cvs()
+
     st.metric("Saved CV Documents", len(records))
 
     if not records:
@@ -1802,6 +1999,7 @@ elif st.session_state.page == "mycv":
         st.markdown("### Your CV Collection")
 
         for record in records:
+
             cv_id, title, data_json, created_at = record
 
             try:
@@ -1810,6 +2008,7 @@ elif st.session_state.page == "mycv":
                 data = {}
 
             with st.container(border=True):
+
                 c1, c2, c3, c4 = st.columns([2.2, 1, 1, 1])
 
                 with c1:
@@ -1837,6 +2036,7 @@ elif st.session_state.page == "mycv":
                         st.rerun()
 
                 if st.session_state.confirm_delete == cv_id:
+
                     st.warning(f"Delete '{title}'?")
 
                     x, y = st.columns(2)
@@ -1856,7 +2056,10 @@ elif st.session_state.page == "mycv":
                             st.rerun()
 
                     with y:
-                        if st.button("Cancel", key=f"cancel_delete_{cv_id}"):
+                        if st.button(
+                            "Cancel",
+                            key=f"cancel_delete_{cv_id}"
+                        ):
                             st.session_state.confirm_delete = None
                             st.rerun()
 
@@ -1865,10 +2068,14 @@ elif st.session_state.page == "mycv":
             selected = get_cv(st.session_state.selected_cv)
 
             if selected:
+
                 st.divider()
                 st.subheader("CV Details")
 
-                saved_data = normalize_data(json.loads(selected[2]))
+                saved_data = normalize_data(
+                    json.loads(selected[2])
+                )
+
                 saved_template = saved_data.get(
                     "template", TEMPLATES[0]
                 )
