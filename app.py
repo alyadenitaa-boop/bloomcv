@@ -1,22 +1,22 @@
 
 import streamlit as st
-import pandas as pd
 import sqlite3
 import json
 import re
 import io
-import os
 from datetime import datetime
+from html import escape
+
 from pypdf import PdfReader
 from docx import Document
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_LEFT, TA_CENTER
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, HRFlowable
 )
 from reportlab.lib.units import cm
+
 
 # =========================================================
 # CONFIGURATION
@@ -25,21 +25,20 @@ from reportlab.lib.units import cm
 st.set_page_config(
     page_title="BloomCV | Build Your Future",
     page_icon="🌸",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="collapsed"
 )
 
 DB_PATH = "bloomcv.db"
 
-COLORS = {
-    "powder": "#DCEAF7",
-    "soft": "#A9C8E8",
-    "dusty": "#638DB8",
-    "navy": "#24476B",
-    "ice": "#F2F7FC",
-    "white": "#FFFFFF",
-    "text": "#263B50",
-    "muted": "#718096"
-}
+NAVY = "#24476B"
+DUSTY = "#638DB8"
+SOFT = "#A9C8E8"
+POWDER = "#DCEAF7"
+ICE = "#F2F7FC"
+TEXT = "#263B50"
+MUTED = "#718096"
+
 
 # =========================================================
 # DATABASE
@@ -101,6 +100,7 @@ def delete_cv(cv_id):
 
 init_db()
 
+
 # =========================================================
 # SESSION STATE
 # =========================================================
@@ -137,24 +137,78 @@ html, body, [class*="css"] {
 }
 
 .block-container {
-    padding-top: 1.5rem;
+    max-width: 1350px;
+    padding-top: 1.1rem;
     padding-bottom: 3rem;
-    max-width: 1250px;
+    padding-left: 2rem;
+    padding-right: 2rem;
 }
 
-.brand {
-    color: #24476B;
-    font-size: 27px;
-    font-weight: 800;
-    letter-spacing: -1px;
+/* HEADER */
+
+.brand-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0 18px 0;
+    min-height: 55px;
 }
+
+.brand-icon {
+    font-size: 34px;
+    line-height: 1;
+}
+
+.brand-name {
+    color: #24476B;
+    font-size: 29px;
+    font-weight: 800;
+    letter-spacing: -1.3px;
+    line-height: 1.2;
+}
+
+/* NAVIGATION */
+
+div[data-testid="stHorizontalBlock"] {
+    gap: 12px;
+}
+
+div.stButton > button {
+    min-height: 46px;
+    border-radius: 12px;
+    border: 1px solid #A9C8E8;
+    background: #FFFFFF;
+    color: #24476B;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    transition: all 0.2s ease;
+}
+
+div.stButton > button:hover {
+    background: #DCEAF7;
+    border-color: #638DB8;
+    color: #24476B;
+}
+
+div.stButton > button[kind="primary"] {
+    background: #24476B;
+    border: 1px solid #24476B;
+    color: white;
+}
+
+div.stButton > button[kind="primary"]:hover {
+    background: #365D83;
+    color: white;
+}
+
+/* HERO */
 
 .hero {
     background: linear-gradient(120deg, #DCEAF7, #A9C8E8);
-    padding: 65px 50px;
-    border-radius: 25px;
-    margin-top: 20px;
-    margin-bottom: 30px;
+    padding: 65px 55px;
+    border-radius: 24px;
+    margin: 25px 0 30px 0;
 }
 
 .hero h1 {
@@ -168,125 +222,161 @@ html, body, [class*="css"] {
     color: #365675;
     font-size: 17px;
     max-width: 650px;
+    line-height: 1.7;
 }
+
+/* SECTION */
 
 .section-title {
     color: #24476B;
     font-size: 27px;
     font-weight: 800;
-    margin-top: 30px;
+    margin-top: 32px;
+    margin-bottom: 8px;
 }
 
 .subtext {
     color: #718096;
 }
 
+/* CARDS */
+
 .feature-card {
     background: white;
     border: 1px solid #E2ECF5;
     border-radius: 18px;
     padding: 23px;
-    min-height: 155px;
+    min-height: 165px;
     margin-bottom: 12px;
 }
 
 .feature-card h3 {
     color: #24476B;
-    font-size: 19px;
+    font-size: 18px;
 }
 
 .feature-card p {
     color: #718096;
     font-size: 14px;
+    line-height: 1.6;
 }
 
 .cv-paper {
     background: white;
-    padding: 30px;
-    border-radius: 8px;
+    padding: 25px;
+    border-radius: 12px;
     border: 1px solid #DCE5EE;
     color: #263B50;
+    margin-bottom: 12px;
 }
 
-div.stButton > button {
+/* INPUTS */
+
+.stTextInput input,
+.stTextArea textarea,
+.stSelectbox div[data-baseweb="select"] {
     border-radius: 10px;
-    border: 1px solid #638DB8;
+}
+
+.stTextInput label,
+.stTextArea label,
+.stSelectbox label {
     color: #24476B;
     font-weight: 600;
 }
 
-div.stButton > button[kind="primary"] {
-    background-color: #24476B;
-    color: white;
-    border: none;
-}
+/* DOWNLOAD */
 
 div.stDownloadButton > button {
     border-radius: 10px;
     background: #24476B;
     color: white;
     border: none;
+    min-height: 45px;
     font-weight: 600;
 }
 
+/* METRICS */
+
 div[data-testid="stMetric"] {
     background: white;
-    padding: 15px;
+    padding: 16px;
     border-radius: 14px;
     border: 1px solid #E2ECF5;
 }
 
+/* DIVIDER */
+
 hr {
     border-color: #DCE5EE;
+}
+
+/* FOOTER */
+
+.footer {
+    text-align: center;
+    padding: 20px 0;
+    color: #718096;
+    font-size: 13px;
+}
+
+@media (max-width: 768px) {
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .hero {
+        padding: 35px 25px;
+    }
+
+    .hero h1 {
+        font-size: 32px;
+    }
+
+    .brand-name {
+        font-size: 25px;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
 
 
 # =========================================================
-# NAVIGATION
+# HEADER AND NAVIGATION
 # =========================================================
 
-st.markdown(
-    '<div class="brand">🌸 BloomCV</div>',
-    unsafe_allow_html=True
-)
+st.markdown("""
+<div class="brand-header">
+    <span class="brand-icon">🌸</span>
+    <span class="brand-name">BloomCV</span>
+</div>
+""", unsafe_allow_html=True)
 
-nav1, nav2, nav3, nav4, nav5, nav6 = st.columns(
-    [1.5, 0.85, 1.0, 1.0, 1.0, 0.9]
-)
+pages = [
+    ("Home", "home"),
+    ("Features", "features"),
+    ("Create CV", "builder"),
+    ("ATS Checker", "ats"),
+    ("Job Matcher", "matcher"),
+    ("My CV", "mycv")
+]
 
-with nav1:
-    if st.button("Home", use_container_width=True):
-        navigate("home")
-        st.rerun()
+nav_columns = st.columns([1, 1, 1.15, 1.15, 1.15, 0.9])
 
-with nav2:
-    if st.button("Features", use_container_width=True):
-        navigate("features")
-        st.rerun()
+for column, (label, page) in zip(nav_columns, pages):
+    with column:
+        if st.button(
+            label,
+            key=f"nav_{page}",
+            type="primary" if st.session_state.page == page else "secondary",
+            use_container_width=True
+        ):
+            navigate(page)
+            st.rerun()
 
-with nav3:
-    if st.button("Create CV", use_container_width=True):
-        navigate("builder")
-        st.rerun()
-
-with nav4:
-    if st.button("ATS Checker", use_container_width=True):
-        navigate("ats")
-        st.rerun()
-
-with nav5:
-    if st.button("Job Matcher", use_container_width=True):
-        navigate("matcher")
-        st.rerun()
-
-with nav6:
-    if st.button("My CV", use_container_width=True):
-        navigate("mycv")
-        st.rerun()
-
-st.markdown("---")
+st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
+st.divider()
 
 
 # =========================================================
@@ -343,8 +433,8 @@ def create_cv_pdf(data, template="Classic Professional"):
         parent=styles["Title"],
         fontSize=22,
         leading=27,
-        textColor=colors.HexColor(COLORS["navy"]),
-        alignment=TA_LEFT,
+        textColor=colors.HexColor(NAVY),
+        alignment=0,
         spaceAfter=5
     )
 
@@ -353,7 +443,7 @@ def create_cv_pdf(data, template="Classic Professional"):
         parent=styles["Heading2"],
         fontSize=11,
         leading=14,
-        textColor=colors.HexColor(COLORS["dusty"]),
+        textColor=colors.HexColor(DUSTY),
         spaceBefore=12,
         spaceAfter=5
     )
@@ -363,30 +453,21 @@ def create_cv_pdf(data, template="Classic Professional"):
         parent=styles["BodyText"],
         fontSize=9,
         leading=13,
-        textColor=colors.HexColor("#263B50")
+        textColor=colors.HexColor(TEXT)
     )
 
     story = []
 
+    story.append(Paragraph(
+        escape(safe_text(data.get("name", "Your Name"))),
+        name_style
+    ))
+
     if template == "Executive":
-        story.append(Paragraph(
-            safe_text(data.get("name", "Your Name")),
-            ParagraphStyle(
-                "ExecutiveName",
-                parent=name_style,
-                textColor=colors.HexColor(COLORS["navy"]),
-                fontSize=25
-            )
-        ))
         story.append(HRFlowable(
             width="100%",
             thickness=3,
-            color=colors.HexColor(COLORS["navy"])
-        ))
-    else:
-        story.append(Paragraph(
-            safe_text(data.get("name", "Your Name")),
-            name_style
+            color=colors.HexColor(NAVY)
         ))
 
     contact = " | ".join([
@@ -396,33 +477,32 @@ def create_cv_pdf(data, template="Classic Professional"):
         safe_text(data.get("linkedin"))
     ])
 
-    story.append(Paragraph(contact, body_style))
+    story.append(Paragraph(escape(contact), body_style))
     story.append(Spacer(1, 10))
 
     sections = [
-        ("PROFESSIONAL SUMMARY", data.get("summary", "")),
-        ("WORK EXPERIENCE", data.get("experience", "")),
-        ("EDUCATION", data.get("education", "")),
-        ("ORGANIZATION EXPERIENCE", data.get("organization", "")),
-        ("SKILLS", data.get("skills", "")),
-        ("CERTIFICATIONS", data.get("certifications", "")),
-        ("PROJECTS", data.get("projects", ""))
+        ("PROFESSIONAL SUMMARY", "summary"),
+        ("WORK EXPERIENCE", "experience"),
+        ("EDUCATION", "education"),
+        ("ORGANIZATION EXPERIENCE", "organization"),
+        ("SKILLS", "skills"),
+        ("CERTIFICATIONS", "certifications"),
+        ("PROJECTS", "projects")
     ]
 
-    for heading, content in sections:
-        if safe_text(content):
+    for heading, key in sections:
+        content = safe_text(data.get(key))
+
+        if content:
             story.append(Paragraph(heading, heading_style))
             story.append(HRFlowable(
                 width="100%",
                 thickness=0.5,
-                color=colors.HexColor(COLORS["soft"])
+                color=colors.HexColor(SOFT)
             ))
 
             for line in section_list(content):
-                story.append(Paragraph(
-                    line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"),
-                    body_style
-                ))
+                story.append(Paragraph(escape(line), body_style))
                 story.append(Spacer(1, 3))
 
     doc.build(story)
@@ -433,12 +513,10 @@ def create_cv_pdf(data, template="Classic Professional"):
 def create_cv_docx(data):
     doc = Document()
 
-    title = doc.add_heading(
+    doc.add_heading(
         safe_text(data.get("name", "Your Name")),
         0
     )
-
-    title.style.font.color.rgb = None
 
     contact = " | ".join([
         safe_text(data.get("email")),
@@ -461,6 +539,7 @@ def create_cv_docx(data):
 
     for heading, key in sections:
         content = safe_text(data.get(key))
+
         if content:
             doc.add_heading(heading, level=2)
             for line in section_list(content):
@@ -473,33 +552,28 @@ def create_cv_docx(data):
 
 
 def render_cv_preview(data, template):
-    name = safe_text(data.get("name", "Your Name"))
-    contact = " | ".join([
+    name = escape(safe_text(data.get("name", "Your Name")))
+    contact = escape(" | ".join([
         safe_text(data.get("email")),
         safe_text(data.get("phone")),
-        safe_text(data.get("location"))
-    ])
+        safe_text(data.get("location")),
+        safe_text(data.get("linkedin"))
+    ]))
 
     if template == "Executive":
-        st.markdown(
-            f"""
-            <div style="background:#24476B;color:white;padding:25px;border-radius:8px">
-                <h1 style="color:white;margin-bottom:5px">{name}</h1>
-                <p style="color:#DCEAF7">{contact}</p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        st.markdown(f"""
+        <div style="background:#24476B;color:white;padding:25px;border-radius:10px">
+            <h1 style="color:white;margin:0">{name}</h1>
+            <p style="color:#DCEAF7">{contact}</p>
+        </div>
+        """, unsafe_allow_html=True)
     else:
-        st.markdown(
-            f"""
-            <div class="cv-paper">
-                <h1 style="color:#24476B">{name}</h1>
-                <p>{contact}</p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        st.markdown(f"""
+        <div class="cv-paper">
+            <h1 style="color:#24476B;margin-bottom:5px">{name}</h1>
+            <p>{contact}</p>
+        </div>
+        """, unsafe_allow_html=True)
 
     sections = [
         ("Professional Summary", "summary"),
@@ -513,20 +587,18 @@ def render_cv_preview(data, template):
 
     for heading, key in sections:
         content = safe_text(data.get(key))
+
         if content:
-            st.markdown(
-                f"""
-                <div class="cv-paper" style="margin-top:10px">
-                    <h4 style="color:#638DB8">{heading}</h4>
-                    <p>{content.replace(chr(10), '<br>')}</p>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
+            st.markdown(f"""
+            <div class="cv-paper">
+                <h4 style="color:#638DB8">{heading}</h4>
+                <p>{escape(content).replace(chr(10), '<br>')}</p>
+            </div>
+            """, unsafe_allow_html=True)
 
 
 # =========================================================
-# HOME PAGE
+# HOME
 # =========================================================
 
 if st.session_state.page == "home":
@@ -541,20 +613,24 @@ if st.session_state.page == "home":
     </div>
     """, unsafe_allow_html=True)
 
-    col1, col2 = st.columns([1, 1])
+    c1, c2 = st.columns([1, 1])
 
-    with col1:
-        if st.button("Create Your CV →", type="primary", use_container_width=True):
+    with c1:
+        if st.button("Create Your CV →", type="primary",
+                     use_container_width=True):
             navigate("builder")
             st.rerun()
 
-    with col2:
+    with c2:
         if st.button("Explore Features", use_container_width=True):
             navigate("features")
             st.rerun()
 
-    st.markdown('<div class="section-title">Everything You Need to Grow</div>',
-                unsafe_allow_html=True)
+    st.markdown(
+        '<div class="section-title">Everything You Need to Grow</div>',
+        unsafe_allow_html=True
+    )
+
     st.markdown(
         '<p class="subtext">Simple tools to help you prepare for your next opportunity.</p>',
         unsafe_allow_html=True
@@ -568,23 +644,24 @@ if st.session_state.page == "home":
     ]
 
     cols = st.columns(4)
-    for col, feature in zip(cols, features):
-        with col:
-            st.markdown(
-                f"""
-                <div class="feature-card">
-                    <h2>{feature[0]}</h2>
-                    <h3>{feature[1]}</h3>
-                    <p>{feature[2]}</p>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
 
-    st.markdown('<div class="section-title">How BloomCV Works</div>',
-                unsafe_allow_html=True)
+    for col, item in zip(cols, features):
+        with col:
+            st.markdown(f"""
+            <div class="feature-card">
+                <h2>{item[0]}</h2>
+                <h3>{item[1]}</h3>
+                <p>{item[2]}</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-title">How BloomCV Works</div>',
+        unsafe_allow_html=True
+    )
 
     steps = st.columns(3)
+
     step_data = [
         ("01", "Build", "Fill in your professional information."),
         ("02", "Review", "Check your CV using our ATS tools."),
@@ -593,32 +670,25 @@ if st.session_state.page == "home":
 
     for col, item in zip(steps, step_data):
         with col:
-            st.markdown(
-                f"""
-                <div class="feature-card">
-                    <h2 style="color:#638DB8">{item[0]}</h2>
-                    <h3>{item[1]}</h3>
-                    <p>{item[2]}</p>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-    st.markdown("---")
-    st.markdown(
-        "<center>🌸 <b>BloomCV</b> — Build your future, one CV at a time.</center>",
-        unsafe_allow_html=True
-    )
+            st.markdown(f"""
+            <div class="feature-card">
+                <h2 style="color:#638DB8">{item[0]}</h2>
+                <h3>{item[1]}</h3>
+                <p>{item[2]}</p>
+            </div>
+            """, unsafe_allow_html=True)
 
 
 # =========================================================
-# FEATURES PAGE
+# FEATURES
 # =========================================================
 
 elif st.session_state.page == "features":
 
     st.title("Explore BloomCV Features")
-    st.write("Tools designed to make your job application preparation easier.")
+    st.write(
+        "Tools designed to make your job application preparation easier."
+    )
 
     feature_details = [
         ("📝 CV Builder", "Create a professional CV using structured fields and customizable templates."),
@@ -628,15 +698,12 @@ elif st.session_state.page == "features":
     ]
 
     for title, description in feature_details:
-        st.markdown(
-            f"""
-            <div class="feature-card">
-                <h3>{title}</h3>
-                <p>{description}</p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        st.markdown(f"""
+        <div class="feature-card">
+            <h3>{title}</h3>
+            <p>{description}</p>
+        </div>
+        """, unsafe_allow_html=True)
 
     st.info(
         "BloomCV provides preliminary CV analysis. "
@@ -645,7 +712,7 @@ elif st.session_state.page == "features":
 
 
 # =========================================================
-# CV BUILDER PAGE
+# CV BUILDER
 # =========================================================
 
 elif st.session_state.page == "builder":
@@ -668,8 +735,7 @@ elif st.session_state.page == "builder":
             location = st.text_input("Location")
             linkedin = st.text_input("LinkedIn / Portfolio URL")
             language = st.selectbox(
-                "CV Language",
-                ["English", "Indonesian"]
+                "CV Language", ["English", "Indonesian"]
             )
 
         st.subheader("Professional Summary")
@@ -747,29 +813,22 @@ elif st.session_state.page == "builder":
             "template": template
         }
 
-        st.session_state.selected_cv = None
         st.success("Your CV has been generated!")
 
     if st.session_state.cv_data:
         data = st.session_state.cv_data
 
-        st.markdown("---")
+        st.divider()
         st.subheader("CV Preview")
 
-        render_cv_preview(
-            data,
-            data.get("template", "Classic Professional")
-        )
+        render_cv_preview(data, data.get("template", "Classic Professional"))
 
-        st.markdown("### Download Your CV")
+        st.subheader("Download Your CV")
 
         d1, d2 = st.columns(2)
 
         with d1:
-            pdf = create_cv_pdf(
-                data,
-                data.get("template", "Classic Professional")
-            )
+            pdf = create_cv_pdf(data, data.get("template"))
             st.download_button(
                 "Download PDF",
                 data=pdf,
@@ -788,20 +847,15 @@ elif st.session_state.page == "builder":
                 use_container_width=True
             )
 
-        st.markdown("---")
+        st.divider()
         st.subheader("Save This CV")
 
         default_title = (
             safe_text(data.get("name")) + " - CV"
-            if safe_text(data.get("name"))
-            else "My CV"
+            if safe_text(data.get("name")) else "My CV"
         )
 
-        cv_title = st.text_input(
-            "CV Name",
-            value=default_title,
-            key="save_cv_title"
-        )
+        cv_title = st.text_input("CV Name", value=default_title)
 
         if st.button("Save to My CV", type="primary"):
             if not safe_text(cv_title):
@@ -813,13 +867,15 @@ elif st.session_state.page == "builder":
 
 
 # =========================================================
-# ATS CHECKER PAGE
+# ATS CHECKER
 # =========================================================
 
 elif st.session_state.page == "ats":
 
     st.title("ATS Checker")
-    st.write("Review your CV and identify areas that may need improvement.")
+    st.write(
+        "Review your CV and identify areas that may need improvement."
+    )
 
     uploaded = st.file_uploader(
         "Upload your CV",
@@ -836,39 +892,29 @@ elif st.session_state.page == "ats":
 
         if uploaded is None:
             st.warning("Please upload your CV first.")
+
         else:
             text = extract_uploaded_text(uploaded)
 
             if not text.strip():
                 st.error(
                     "We could not extract text from this file. "
-                    "If it is a scanned PDF, OCR may be required."
+                    "Scanned PDFs may require OCR."
                 )
+
             else:
                 lower = text.lower()
 
                 sections = {
-                    "Professional Summary": [
-                        "summary", "profile", "about me"
-                    ],
-                    "Work Experience": [
-                        "experience", "employment", "work history"
-                    ],
-                    "Education": [
-                        "education", "academic", "university"
-                    ],
-                    "Skills": [
-                        "skills", "technical skills", "competencies"
-                    ],
-                    "Certifications": [
-                        "certification", "certifications"
-                    ],
-                    "Projects": [
-                        "projects", "project experience"
-                    ]
+                    "Professional Summary": ["summary", "profile", "about me"],
+                    "Work Experience": ["experience", "employment", "work history"],
+                    "Education": ["education", "academic", "university"],
+                    "Skills": ["skills", "technical skills", "competencies"],
+                    "Certifications": ["certification", "certifications"],
+                    "Projects": ["projects", "project experience"]
                 }
 
-                section_results = {
+                results = {
                     key: any(term in lower for term in terms)
                     for key, terms in sections.items()
                 }
@@ -885,16 +931,11 @@ elif st.session_state.page == "ats":
 
                 word_count = len(text.split())
 
-                section_score = (
-                    sum(section_results.values()) /
-                    len(section_results) * 60
-                )
-
+                section_score = sum(results.values()) / len(results) * 60
                 contact_score = (
                     (20 if email_found else 0) +
                     (10 if phone_found else 0)
                 )
-
                 length_score = (
                     10 if 250 <= word_count <= 900
                     else 5 if word_count >= 100
@@ -905,29 +946,28 @@ elif st.session_state.page == "ats":
                     section_score + contact_score + length_score
                 )
 
-                st.markdown("---")
+                st.divider()
                 st.subheader("Analysis Results")
 
-                m1, m2, m3 = st.columns(3)
-
-                m1.metric("Preliminary Score", f"{total_score}/100")
-                m2.metric("Word Count", word_count)
-                m3.metric(
+                a, b, c = st.columns(3)
+                a.metric("Preliminary Score", f"{total_score}/100")
+                b.metric("Word Count", word_count)
+                c.metric(
                     "Sections Found",
-                    f"{sum(section_results.values())}/{len(sections)}"
+                    f"{sum(results.values())}/{len(sections)}"
                 )
 
                 st.progress(total_score / 100)
 
-                st.markdown("### Section Review")
+                st.subheader("Section Review")
 
-                for section, found in section_results.items():
+                for section, found in results.items():
                     if found:
                         st.success(f"✓ {section} detected")
                     else:
                         st.warning(f"○ {section} not detected")
 
-                st.markdown("### Contact Information")
+                st.subheader("Contact Information")
 
                 if email_found:
                     st.success("Email address detected.")
@@ -951,6 +991,7 @@ elif st.session_state.page == "ats":
                         r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b",
                         job_description.lower()
                     ))
+
                     cv_words = set(re.findall(
                         r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b",
                         lower
@@ -965,34 +1006,30 @@ elif st.session_state.page == "ats":
 
                     jd_words -= stopwords
                     matched = jd_words & cv_words
+                    missing = jd_words - cv_words
 
                     keyword_score = (
                         len(matched) / len(jd_words) * 100
                         if jd_words else 0
                     )
 
-                    st.markdown("### Job Description Keywords")
-                    st.metric(
-                        "Keyword Overlap",
-                        f"{keyword_score:.1f}%"
-                    )
+                    st.subheader("Job Description Keywords")
+                    st.metric("Keyword Overlap", f"{keyword_score:.1f}%")
 
-                    st.write("Matched keywords:")
+                    st.write("**Matched keywords:**")
                     st.write(", ".join(sorted(matched)) or "No matches found.")
 
-                    missing = jd_words - cv_words
-                    st.write("Potentially missing keywords:")
+                    st.write("**Potentially missing keywords:**")
                     st.write(", ".join(sorted(missing)) or "No major missing terms detected.")
 
                 st.info(
-                    "This score is a rule-based preliminary assessment. "
-                    "It is not an official ATS score and does not guarantee "
-                    "that an employer's screening system will accept your CV."
+                    "This is a rule-based preliminary assessment, "
+                    "not an official ATS score."
                 )
 
 
 # =========================================================
-# JOB MATCHER PAGE
+# JOB MATCHER
 # =========================================================
 
 elif st.session_state.page == "matcher":
@@ -1021,14 +1058,15 @@ elif st.session_state.page == "matcher":
 
         if uploaded is None or not job_description.strip():
             st.warning("Please upload your CV and enter a job description.")
+
         else:
             cv_text = extract_uploaded_text(uploaded).lower()
 
             if not cv_text.strip():
                 st.error(
-                    "Could not extract CV text. "
-                    "Scanned PDFs may require OCR."
+                    "Could not extract CV text. Scanned PDFs may require OCR."
                 )
+
             else:
                 stopwords = {
                     "the", "and", "for", "with", "from", "this",
@@ -1042,6 +1080,7 @@ elif st.session_state.page == "matcher":
                     r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b",
                     job_description.lower()
                 ))
+
                 cv_words = set(re.findall(
                     r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b",
                     cv_text
@@ -1080,87 +1119,88 @@ elif st.session_state.page == "matcher":
 
                 skill_results = {}
 
-                for category, skills_list in skill_categories.items():
+                for category, skills in skill_categories.items():
                     relevant = [
-                        skill for skill in skills_list
+                        skill for skill in skills
                         if skill in job_description.lower()
                     ]
+
                     found = [
                         skill for skill in relevant
                         if skill in cv_text
                     ]
+
                     skill_results[category] = {
                         "relevant": relevant,
                         "found": found
                     }
 
-                relevant_skills = sum(
+                relevant_count = sum(
                     len(x["relevant"]) for x in skill_results.values()
                 )
-                found_skills = sum(
+
+                found_count = sum(
                     len(x["found"]) for x in skill_results.values()
                 )
 
                 skill_score = (
-                    found_skills / relevant_skills * 100
-                    if relevant_skills else keyword_score
+                    found_count / relevant_count * 100
+                    if relevant_count else keyword_score
                 )
 
                 overall_score = round(
                     keyword_score * 0.7 + skill_score * 0.3
                 )
 
-                st.markdown("---")
+                st.divider()
                 st.subheader("Matching Results")
 
                 if position:
                     st.write(f"**Position:** {position}")
+
                 if company:
                     st.write(f"**Company:** {company}")
 
                 a, b, c = st.columns(3)
-
                 a.metric("Overall Match", f"{overall_score}%")
                 b.metric("Keyword Match", f"{keyword_score:.1f}%")
                 c.metric("Skill Match", f"{skill_score:.1f}%")
 
                 st.progress(overall_score / 100)
 
-                st.markdown("### Matched Keywords")
+                st.subheader("Matched Keywords")
                 st.success(
                     ", ".join(sorted(matched))
                     if matched else "No matching keywords found."
                 )
 
-                st.markdown("### Potentially Missing Keywords")
+                st.subheader("Potentially Missing Keywords")
                 st.warning(
                     ", ".join(sorted(missing))
                     if missing else "No missing keywords detected."
                 )
 
-                st.markdown("### Skill Category Analysis")
+                st.subheader("Skill Category Analysis")
 
                 for category, result in skill_results.items():
                     with st.expander(category):
-                        st.write(
-                            "**Skills identified in job description:**"
-                        )
+                        st.write("**Skills in job description:**")
                         st.write(
                             ", ".join(result["relevant"])
                             if result["relevant"] else "No relevant skills found."
                         )
 
-                        st.write("**Skills also found in your CV:**")
+                        st.write("**Skills found in your CV:**")
                         st.write(
                             ", ".join(result["found"])
                             if result["found"] else "No matches found."
                         )
 
-                st.markdown("### Recommendations")
+                st.subheader("Recommendations")
 
                 if overall_score >= 75:
                     st.success(
-                        "Your CV has a relatively strong keyword overlap "
+                        "Your CV has relatively strong keyword overlap "
                         "with this job description."
                     )
                 elif overall_score >= 50:
@@ -1175,15 +1215,14 @@ elif st.session_state.page == "matcher":
                     )
 
                 st.info(
-                    "The matching score is rule-based and uses keyword "
-                    "overlap and predefined skill categories. It is not "
-                    "a semantic assessment or an official ATS result. "
-                    "Only add skills and experience that you genuinely have."
+                    "The score is based on keyword overlap and predefined "
+                    "skill categories. It is not an official ATS result. "
+                    "Only include skills and experience you genuinely have."
                 )
 
 
 # =========================================================
-# MY CV PAGE
+# MY CV
 # =========================================================
 
 elif st.session_state.page == "mycv":
@@ -1193,37 +1232,30 @@ elif st.session_state.page == "mycv":
         "Your personal space to manage the CV documents you have saved."
     )
 
-    cv_records = get_cvs()
+    records = get_cvs()
 
-    total_cvs = len(cv_records)
+    st.metric("Saved CV Documents", len(records))
 
-    st.markdown("### Your CV Collection")
-
-    st.metric("Saved CV Documents", total_cvs)
-
-    if not cv_records:
-        st.markdown(
-            """
-            <div class="feature-card">
-                <h2>📄</h2>
-                <h3>No CV saved yet</h3>
-                <p>
-                Start creating your professional CV and save it here
-                to access it again later.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+    if not records:
+        st.markdown("""
+        <div class="feature-card">
+            <h2>📄</h2>
+            <h3>No CV saved yet</h3>
+            <p>
+            Start creating your professional CV and save it here
+            to access it again later.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
 
         if st.button("Create Your First CV", type="primary"):
             navigate("builder")
             st.rerun()
 
     else:
-        st.markdown("---")
+        st.markdown("### Your CV Collection")
 
-        for record in cv_records:
+        for record in records:
             cv_id, title, data_json, created_at = record
 
             try:
@@ -1232,16 +1264,16 @@ elif st.session_state.page == "mycv":
                 data = {}
 
             with st.container(border=True):
-                col1, col2, col3 = st.columns([2.2, 1, 1])
+                c1, c2, c3 = st.columns([2.2, 1, 1])
 
-                with col1:
+                with c1:
                     st.subheader(title)
                     st.caption(f"Saved on {created_at}")
                     st.write(
                         safe_text(data.get("name", "Unnamed Candidate"))
                     )
 
-                with col2:
+                with c2:
                     if st.button(
                         "View CV",
                         key=f"view_{cv_id}",
@@ -1250,69 +1282,59 @@ elif st.session_state.page == "mycv":
                         st.session_state.selected_cv = cv_id
                         st.rerun()
 
-                with col3:
+                with c3:
                     if st.button(
                         "Delete",
                         key=f"delete_{cv_id}",
                         use_container_width=True
                     ):
-                        st.session_state[f"confirm_delete_{cv_id}"] = True
+                        st.session_state[f"confirm_{cv_id}"] = True
                         st.rerun()
 
-                if st.session_state.get(f"confirm_delete_{cv_id}", False):
-                    st.warning(
-                        f"Are you sure you want to delete '{title}'?"
-                    )
+                if st.session_state.get(f"confirm_{cv_id}", False):
+                    st.warning(f"Delete '{title}'?")
 
-                    confirm_col1, confirm_col2 = st.columns(2)
+                    x, y = st.columns(2)
 
-                    with confirm_col1:
+                    with x:
                         if st.button(
                             "Yes, delete",
-                            key=f"yes_delete_{cv_id}",
+                            key=f"yes_{cv_id}",
                             type="primary"
                         ):
                             delete_cv(cv_id)
-                            st.session_state[f"confirm_delete_{cv_id}"] = False
+                            st.session_state[f"confirm_{cv_id}"] = False
 
                             if st.session_state.selected_cv == cv_id:
                                 st.session_state.selected_cv = None
 
-                            st.success("CV deleted.")
                             st.rerun()
 
-                    with confirm_col2:
-                        if st.button(
-                            "Cancel",
-                            key=f"cancel_delete_{cv_id}"
-                        ):
-                            st.session_state[f"confirm_delete_{cv_id}"] = False
+                    with y:
+                        if st.button("Cancel", key=f"cancel_{cv_id}"):
+                            st.session_state[f"confirm_{cv_id}"] = False
                             st.rerun()
 
-        selected_id = st.session_state.selected_cv
+        if st.session_state.selected_cv:
+            selected = get_cv(st.session_state.selected_cv)
 
-        if selected_id:
-            selected_record = get_cv(selected_id)
-
-            if selected_record:
-                st.markdown("---")
+            if selected:
+                st.divider()
                 st.subheader("CV Details")
 
-                saved_data = json.loads(selected_record[2])
+                saved_data = json.loads(selected[2])
 
                 render_cv_preview(
                     saved_data,
                     saved_data.get("template", "Classic Professional")
                 )
 
-                st.markdown("### Download Saved CV")
+                x, y = st.columns(2)
 
-                d1, d2 = st.columns(2)
-
-                with d1:
+                with x:
                     pdf = create_cv_pdf(
                         saved_data,
-                        saved_data.get("template", "Classic Professional")
+                        saved_data.get("template")
                     )
 
                     st.download_button(
@@ -1323,7 +1345,7 @@ elif st.session_state.page == "mycv":
                         use_container_width=True
                     )
 
-                with d2:
+                with y:
                     docx = create_cv_docx(saved_data)
 
                     st.download_button(
@@ -1338,12 +1360,13 @@ elif st.session_state.page == "mycv":
                     st.session_state.selected_cv = None
                     st.rerun()
 
-    st.markdown("---")
+    st.divider()
+
     st.caption(
-        "Note: This version stores CV data in a local SQLite database. "
-        "On Streamlit Cloud, local files may not persist reliably across "
-        "restarts, redeployments, or infrastructure changes. "
-        "A persistent external database is recommended for production."
+        "Note: This prototype uses local SQLite storage. "
+        "Streamlit Cloud local files may not persist across restarts "
+        "or redeployments. A persistent external database is recommended "
+        "for a production application."
     )
 
 
@@ -1351,17 +1374,12 @@ elif st.session_state.page == "mycv":
 # FOOTER
 # =========================================================
 
-st.markdown("---")
-
-st.markdown(
-    """
-    <center>
-        <span style="color:#24476B;font-weight:800">🌸 BloomCV</span>
-        <br>
-        <span style="color:#718096;font-size:13px">
-        Build your future, one CV at a time.
-        </span>
-    </center>
-    """,
-    unsafe_allow_html=True
-)
+st.markdown("""
+<div class="footer">
+    <span style="color:#24476B;font-weight:800;font-size:16px">
+        🌸 BloomCV
+    </span>
+    <br>
+    Build your future, one CV at a time.
+</div>
+""", unsafe_allow_html=True)
