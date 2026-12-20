@@ -795,6 +795,32 @@ def profile_photo_bytes(photo_base64):
         return None
 
 
+def cropped_profile_photo(photo_bytes, target_ratio=0.80):
+    """Center-crop a profile photo to a consistent 4:5 portrait ratio."""
+    if not photo_bytes:
+        return None
+    try:
+        image = PILImage.open(io.BytesIO(photo_bytes)).convert("RGB")
+        width, height = image.size
+        current_ratio = width / height
+
+        if current_ratio > target_ratio:
+            new_width = int(height * target_ratio)
+            left = (width - new_width) // 2
+            image = image.crop((left, 0, left + new_width, height))
+        elif current_ratio < target_ratio:
+            new_height = int(width / target_ratio)
+            top = (height - new_height) // 2
+            image = image.crop((0, top, width, top + new_height))
+
+        image.thumbnail((900, 1125))
+        output = io.BytesIO()
+        image.save(output, format="JPEG", quality=90, optimize=True)
+        return output.getvalue()
+    except Exception:
+        return photo_bytes
+
+
 # =========================================================
 # 7. PDF EXPORT
 # =========================================================
@@ -881,13 +907,15 @@ def create_cv_pdf(data, template):
         Paragraph(contact or "", small_style)
     ]
 
-    photo_data = profile_photo_bytes(data.get("photo_base64", ""))
+    photo_data = cropped_profile_photo(
+        profile_photo_bytes(data.get("photo_base64", ""))
+    )
     if photo_data:
-        photo = ReportLabImage(io.BytesIO(photo_data), width=2.6 * cm, height=2.6 * cm)
+        photo = ReportLabImage(io.BytesIO(photo_data), width=3.2 * cm, height=4.0 * cm)
         photo.hAlign = "RIGHT"
         header_table = Table(
             [[header_text, photo]],
-            colWidths=[doc.width - 3.0 * cm, 3.0 * cm]
+            colWidths=[doc.width - 3.6 * cm, 3.6 * cm]
         )
         header_table.setStyle(TableStyle([
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -992,12 +1020,14 @@ def create_cv_docx(data):
         safe_text(data.get("linkedin"))
     ]))
 
-    photo_data = profile_photo_bytes(data.get("photo_base64", ""))
+    photo_data = cropped_profile_photo(
+        profile_photo_bytes(data.get("photo_base64", ""))
+    )
     if photo_data:
         header = doc.add_table(rows=1, cols=2)
         header.autofit = False
-        header.columns[0].width = Inches(5.7)
-        header.columns[1].width = Inches(1.0)
+        header.columns[0].width = Inches(5.35)
+        header.columns[1].width = Inches(1.35)
         left_cell, right_cell = header.rows[0].cells
 
         p = left_cell.paragraphs[0]
@@ -1013,7 +1043,9 @@ def create_cv_docx(data):
 
         picture_paragraph = right_cell.paragraphs[0]
         picture_paragraph.alignment = 2
-        picture_paragraph.add_run().add_picture(io.BytesIO(photo_data), width=Inches(0.95), height=Inches(0.95))
+        picture_paragraph.add_run().add_picture(
+            io.BytesIO(photo_data), width=Inches(1.25), height=Inches(1.56)
+        )
     else:
         p = doc.add_paragraph()
         run = p.add_run(safe_text(data.get("name", "Your Name")))
@@ -1108,10 +1140,47 @@ def render_cv_preview(data, template):
         "#DCEAF7" if template == "Executive" else "#718096"
     )
 
-    photo_data = profile_photo_bytes(data.get("photo_base64", ""))
-    header_col, photo_col = st.columns([5, 1]) if photo_data else (st.container(), None)
+    photo_data = cropped_profile_photo(
+        profile_photo_bytes(data.get("photo_base64", ""))
+    )
 
-    with header_col:
+    if photo_data:
+        photo_uri = "data:image/jpeg;base64," + base64.b64encode(photo_data).decode("utf-8")
+        st.markdown(f"""
+        <div style="
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:24px;
+            background:{header_bg};
+            padding:28px 32px;
+            border-radius:10px;
+            {border};
+            margin-bottom:15px;
+            min-height:190px;
+            box-sizing:border-box;
+        ">
+            <div style="flex:1; min-width:0;">
+                <h1 style="color:{header_color};margin:0 0 12px 0;font-size:clamp(25px,3vw,38px);line-height:1.15;overflow-wrap:anywhere;">
+                    {name}
+                </h1>
+                <p style="color:{contact_color};margin:0;line-height:1.6;font-size:15px;overflow-wrap:anywhere;">
+                    {contact}
+                </p>
+            </div>
+            <img src="{photo_uri}" alt="Profile photo" style="
+                display:block;
+                width:130px;
+                height:160px;
+                min-width:130px;
+                object-fit:cover;
+                object-position:center;
+                border-radius:8px;
+                border:2px solid #DCEAF7;
+            ">
+        </div>
+        """, unsafe_allow_html=True)
+    else:
         st.markdown(f"""
         <div style="
             background:{header_bg};
@@ -1123,10 +1192,6 @@ def render_cv_preview(data, template):
             <p style="color:{contact_color}">{contact}</p>
         </div>
         """, unsafe_allow_html=True)
-
-    if photo_data and photo_col is not None:
-        with photo_col:
-            st.image(photo_data, width=125)
 
     if safe_text(data.get("summary")):
         st.markdown("### PROFESSIONAL SUMMARY")
