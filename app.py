@@ -60,8 +60,25 @@ def save_cv(title, data):
     conn = sqlite3.connect(DB_PATH)
     conn.execute(
         "INSERT INTO cvs (title, data, created_at) VALUES (?, ?, ?)",
-        (title, json.dumps(data, ensure_ascii=False),
-         datetime.now().strftime("%d %B %Y, %H:%M"))
+        (
+            title,
+            json.dumps(data, ensure_ascii=False),
+            datetime.now().strftime("%d %B %Y, %H:%M")
+        )
+    )
+    conn.commit()
+    conn.close()
+
+
+def update_cv(cv_id, title, data):
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute(
+        "UPDATE cvs SET title = ?, data = ? WHERE id = ?",
+        (
+            title,
+            json.dumps(data, ensure_ascii=False),
+            cv_id
+        )
     )
     conn.commit()
     conn.close()
@@ -79,7 +96,7 @@ def get_cvs():
 def get_cv(cv_id):
     conn = sqlite3.connect(DB_PATH)
     row = conn.execute(
-        "SELECT id, title, data, created_at FROM cvs WHERE id=?",
+        "SELECT id, title, data, created_at FROM cvs WHERE id = ?",
         (cv_id,)
     ).fetchone()
     conn.close()
@@ -88,7 +105,7 @@ def get_cv(cv_id):
 
 def delete_cv(cv_id):
     conn = sqlite3.connect(DB_PATH)
-    conn.execute("DELETE FROM cvs WHERE id=?", (cv_id,))
+    conn.execute("DELETE FROM cvs WHERE id = ?", (cv_id,))
     conn.commit()
     conn.close()
 
@@ -100,14 +117,18 @@ init_db()
 # 3. SESSION STATE
 # =====================================================
 
-if "page" not in st.session_state:
-    st.session_state.page = "home"
+defaults = {
+    "page": "home",
+    "cv_data": {},
+    "selected_cv": None,
+    "editing_cv_id": None,
+    "editing_title": "",
+    "confirm_delete": None
+}
 
-if "cv_data" not in st.session_state:
-    st.session_state.cv_data = {}
-
-if "selected_cv" not in st.session_state:
-    st.session_state.selected_cv = None
+for key, value in defaults.items():
+    if key not in st.session_state:
+        st.session_state[key] = value
 
 
 def navigate(page):
@@ -115,14 +136,12 @@ def navigate(page):
 
 
 # =====================================================
-# 4. GLOBAL CSS - FIX HEADER CLIPPING
+# 4. CSS
 # =====================================================
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
-
-/* GLOBAL */
 
 html, body, [class*="css"] {
     font-family: 'DM Sans', sans-serif;
@@ -133,7 +152,7 @@ html, body, [class*="css"] {
     color: #263B50;
 }
 
-/* IMPORTANT: SAFE SPACE BELOW STREAMLIT HEADER */
+/* HEADER SAFE SPACE */
 
 div[data-testid="stAppViewContainer"] section.main > div.block-container {
     max-width: 1350px !important;
@@ -143,7 +162,7 @@ div[data-testid="stAppViewContainer"] section.main > div.block-container {
     padding-right: 2.5rem !important;
 }
 
-/* HEADER BRAND */
+/* BRAND */
 
 .brand-header {
     display: flex;
@@ -151,17 +170,12 @@ div[data-testid="stAppViewContainer"] section.main > div.block-container {
     gap: 12px;
     min-height: 65px;
     padding: 8px 0 16px 0;
-    margin-top: 0;
     overflow: visible;
 }
 
 .brand-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     font-size: 37px;
     line-height: 1.3;
-    flex-shrink: 0;
 }
 
 .brand-name {
@@ -174,15 +188,11 @@ div[data-testid="stAppViewContainer"] section.main > div.block-container {
 
 /* NAVIGATION */
 
-div[data-testid="stHorizontalBlock"] {
-    gap: 12px;
-}
-
 div.stButton > button {
     min-height: 48px;
     border-radius: 12px;
     border: 1px solid #A9C8E8;
-    background: #FFFFFF;
+    background: white;
     color: #24476B;
     font-family: 'DM Sans', sans-serif;
     font-size: 14px;
@@ -205,18 +215,6 @@ div.stButton > button[kind="primary"] {
 div.stButton > button[kind="primary"]:hover {
     background: #365D83;
     color: white;
-}
-
-/* DIVIDERS AND SPACING */
-
-div[data-testid="stMarkdownContainer"] hr {
-    margin-top: 12px;
-    margin-bottom: 15px;
-    border-color: #DCE5EE;
-}
-
-div[data-testid="stVerticalBlock"] {
-    gap: 0.8rem;
 }
 
 /* HERO */
@@ -243,7 +241,7 @@ div[data-testid="stVerticalBlock"] {
     max-width: 680px;
 }
 
-/* SECTION */
+/* SECTIONS */
 
 .section-title {
     color: #24476B;
@@ -711,7 +709,7 @@ elif st.session_state.page == "features":
         ("📝 CV Builder", "Create a professional CV using structured fields and customizable templates."),
         ("🤖 ATS Checker", "Analyze CV content, section completeness, contact information, and job keywords."),
         ("🎯 Job Matcher", "Compare your CV against a job description to identify relevant and missing keywords."),
-        ("💾 My CV", "Save, revisit, and manage your CV documents.")
+        ("💾 My CV", "Save, revisit, edit, and manage your CV documents.")
     ]
 
     for title, description in details:
@@ -722,17 +720,31 @@ elif st.session_state.page == "features":
         </div>
         """, unsafe_allow_html=True)
 
-    st.info("BloomCV provides preliminary CV analysis, not official ATS results.")
+    st.info(
+        "BloomCV provides preliminary CV analysis, not official ATS results."
+    )
 
 
 # =====================================================
-# 9. CREATE CV PAGE
+# 9. CREATE AND EDIT CV
 # =====================================================
 
 elif st.session_state.page == "builder":
 
+    editing_id = st.session_state.editing_cv_id
+    editing_data = st.session_state.cv_data if editing_id else {}
+
     st.title("Create Your CV")
-    st.write("Complete the sections below to build your professional CV.")
+
+    if editing_id:
+        st.info(
+            "You are editing an existing CV. "
+            "Your previous information has been loaded."
+        )
+    else:
+        st.write(
+            "Complete the sections below to build your professional CV."
+        )
 
     with st.form("cv_form"):
 
@@ -741,48 +753,118 @@ elif st.session_state.page == "builder":
         c1, c2 = st.columns(2)
 
         with c1:
-            name = st.text_input("Full Name")
-            email = st.text_input("Email Address")
-            phone = st.text_input("Phone Number")
+            name = st.text_input(
+                "Full Name",
+                value=editing_data.get("name", "")
+            )
+
+            email = st.text_input(
+                "Email Address",
+                value=editing_data.get("email", "")
+            )
+
+            phone = st.text_input(
+                "Phone Number",
+                value=editing_data.get("phone", "")
+            )
 
         with c2:
-            location = st.text_input("Location")
-            linkedin = st.text_input("LinkedIn / Portfolio URL")
-            language = st.selectbox("CV Language", ["English", "Indonesian"])
+            location = st.text_input(
+                "Location",
+                value=editing_data.get("location", "")
+            )
+
+            linkedin = st.text_input(
+                "LinkedIn / Portfolio URL",
+                value=editing_data.get("linkedin", "")
+            )
+
+            language_options = ["English", "Indonesian"]
+            saved_language = editing_data.get("language", "English")
+
+            language = st.selectbox(
+                "CV Language",
+                language_options,
+                index=(
+                    language_options.index(saved_language)
+                    if saved_language in language_options else 0
+                )
+            )
 
         st.subheader("Professional Summary")
-        summary = st.text_area("Write a short professional introduction", height=110)
+
+        summary = st.text_area(
+            "Write a short professional introduction",
+            value=editing_data.get("summary", ""),
+            height=110
+        )
 
         st.subheader("Work Experience")
+
         experience = st.text_area(
             "Position, Company, Period, Responsibilities, Achievements",
+            value=editing_data.get("experience", ""),
             height=130
         )
 
         st.subheader("Education")
+
         education = st.text_area(
             "Degree, University, Period, GPA or Relevant Details",
+            value=editing_data.get("education", ""),
             height=100
         )
 
         st.subheader("Organization Experience")
+
         organization = st.text_area(
             "Organization, Position, Period, Responsibilities",
+            value=editing_data.get("organization", ""),
             height=100
         )
 
         st.subheader("Skills")
-        skills = st.text_area("List your relevant technical and soft skills", height=90)
+
+        skills = st.text_area(
+            "List your relevant technical and soft skills",
+            value=editing_data.get("skills", ""),
+            height=90
+        )
 
         st.subheader("Certifications")
-        certifications = st.text_area("Certification Name, Issuer, Year", height=80)
+
+        certifications = st.text_area(
+            "Certification Name, Issuer, Year",
+            value=editing_data.get("certifications", ""),
+            height=80
+        )
 
         st.subheader("Projects")
-        projects = st.text_area("Project Name, Description, Role, Results", height=90)
+
+        projects = st.text_area(
+            "Project Name, Description, Role, Results",
+            value=editing_data.get("projects", ""),
+            height=90
+        )
+
+        template_options = [
+            "Classic Professional",
+            "Modern Minimalist",
+            "Executive"
+        ]
+
+        saved_template = editing_data.get(
+            "template",
+            "Classic Professional"
+        )
 
         template = st.selectbox(
             "Choose CV Template",
-            ["Classic Professional", "Modern Minimalist", "Executive"]
+            template_options,
+            index=(
+                template_options.index(saved_template)
+                if saved_template in template_options else 0
+            )
         )
 
         submitted = st.form_submit_button(
@@ -812,19 +894,27 @@ elif st.session_state.page == "builder":
         st.success("Your CV has been generated!")
 
     if st.session_state.cv_data:
+
         data = st.session_state.cv_data
 
         st.divider()
         st.subheader("CV Preview")
 
-        render_cv_preview(data, data.get("template"))
+        render_cv_preview(
+            data,
+            data.get("template", "Classic Professional")
+        )
 
         st.subheader("Download Your CV")
 
         d1, d2 = st.columns(2)
 
         with d1:
-            pdf = create_cv_pdf(data, data.get("template"))
+            pdf = create_cv_pdf(
+                data,
+                data.get("template")
+            )
+
             st.download_button(
                 "Download PDF",
                 data=pdf,
@@ -835,6 +925,7 @@ elif st.session_state.page == "builder":
 
         with d2:
             docx = create_cv_docx(data)
+
             st.download_button(
                 "Download Word",
                 data=docx,
@@ -844,22 +935,64 @@ elif st.session_state.page == "builder":
             )
 
         st.divider()
-        st.subheader("Save This CV")
+        st.subheader("Save Your CV")
 
-        default_title = (
-            safe_text(data.get("name")) + " - CV"
-            if safe_text(data.get("name")) else "My CV"
+        if editing_id:
+            default_title = st.session_state.editing_title
+        else:
+            default_title = (
+                safe_text(data.get("name")) + " - CV"
+                if safe_text(data.get("name")) else "My CV"
+            )
+
+        title_key = f"cv_title_{editing_id or 'new'}"
+
+        cv_title = st.text_input(
+            "CV Name",
+            value=default_title,
+            key=title_key
         )
 
-        cv_title = st.text_input("CV Name", value=default_title)
+        if editing_id:
+            if st.button(
+                "Update CV",
+                type="primary",
+                use_container_width=True
+            ):
+                if not safe_text(cv_title):
+                    st.warning("Please enter a name for your CV.")
+                else:
+                    update_cv(
+                        editing_id,
+                        cv_title,
+                        data
+                    )
 
-        if st.button("Save to My CV", type="primary"):
-            if not safe_text(cv_title):
-                st.warning("Please enter a name for your CV.")
-            else:
-                save_cv(cv_title, data)
-                st.success("CV saved successfully!")
+                    st.session_state.editing_cv_id = None
+                    st.session_state.editing_title = ""
+                    st.session_state.selected_cv = None
+
+                    st.success("CV updated successfully!")
+                    st.rerun()
+
+            if st.button("Cancel Editing", use_container_width=True):
+                st.session_state.editing_cv_id = None
+                st.session_state.editing_title = ""
+                st.session_state.cv_data = {}
                 st.rerun()
+
+        else:
+            if st.button(
+                "Save to My CV",
+                type="primary",
+                use_container_width=True
+            ):
+                if not safe_text(cv_title):
+                    st.warning("Please enter a name for your CV.")
+                else:
+                    save_cv(cv_title, data)
+                    st.success("CV saved successfully!")
+                    st.rerun()
 
 
 # =====================================================
@@ -869,7 +1002,9 @@ elif st.session_state.page == "builder":
 elif st.session_state.page == "ats":
 
     st.title("ATS Checker")
-    st.write("Review your CV and identify areas that may need improvement.")
+    st.write(
+        "Review your CV and identify areas that may need improvement."
+    )
 
     uploaded = st.file_uploader(
         "Upload your CV",
@@ -924,7 +1059,9 @@ elif st.session_state.page == "ats":
 
                 word_count = len(text.split())
 
-                section_score = sum(results.values()) / len(results) * 60
+                section_score = (
+                    sum(results.values()) / len(results) * 60
+                )
 
                 contact_score = (
                     (20 if email_found else 0) +
@@ -945,9 +1082,13 @@ elif st.session_state.page == "ats":
                 st.subheader("Analysis Results")
 
                 a, b, c = st.columns(3)
+
                 a.metric("Preliminary Score", f"{total_score}/100")
                 b.metric("Word Count", word_count)
-                c.metric("Sections Found", f"{sum(results.values())}/{len(sections)}")
+                c.metric(
+                    "Sections Found",
+                    f"{sum(results.values())}/{len(sections)}"
+                )
 
                 st.progress(total_score / 100)
 
@@ -979,6 +1120,7 @@ elif st.session_state.page == "ats":
                     st.success("Your CV length is within the suggested range.")
 
                 if job_description.strip():
+
                     jd_words = set(re.findall(
                         r"\b[a-zA-Z][a-zA-Z0-9+#.-]{2,}\b",
                         job_description.lower()
@@ -997,6 +1139,7 @@ elif st.session_state.page == "ats":
                     }
 
                     jd_words -= stopwords
+
                     matched = jd_words & cv_words
                     missing = jd_words - cv_words
 
@@ -1006,13 +1149,20 @@ elif st.session_state.page == "ats":
                     )
 
                     st.subheader("Job Description Keywords")
-                    st.metric("Keyword Overlap", f"{keyword_score:.1f}%")
+                    st.metric(
+                        "Keyword Overlap",
+                        f"{keyword_score:.1f}%"
+                    )
 
                     st.write("**Matched keywords:**")
-                    st.write(", ".join(sorted(matched)) or "No matches found.")
+                    st.write(
+                        ", ".join(sorted(matched)) or "No matches found."
+                    )
 
                     st.write("**Potentially missing keywords:**")
-                    st.write(", ".join(sorted(missing)) or "No major missing terms detected.")
+                    st.write(
+                        ", ".join(sorted(missing)) or "No major missing terms detected."
+                    )
 
                 st.info(
                     "This is a rule-based preliminary assessment, "
@@ -1049,13 +1199,17 @@ elif st.session_state.page == "matcher":
     if st.button("Match My CV", type="primary"):
 
         if uploaded is None or not job_description.strip():
-            st.warning("Please upload your CV and enter a job description.")
+            st.warning(
+                "Please upload your CV and enter a job description."
+            )
 
         else:
             cv_text = extract_uploaded_text(uploaded).lower()
 
             if not cv_text.strip():
-                st.error("Could not extract CV text. Scanned PDFs may require OCR.")
+                st.error(
+                    "Could not extract CV text. Scanned PDFs may require OCR."
+                )
 
             else:
                 stopwords = {
@@ -1077,6 +1231,7 @@ elif st.session_state.page == "matcher":
                 ))
 
                 jd_words -= stopwords
+
                 matched = jd_words & cv_words
                 missing = jd_words - cv_words
 
@@ -1110,6 +1265,7 @@ elif st.session_state.page == "matcher":
                 skill_results = {}
 
                 for category, skills in skill_categories.items():
+
                     relevant = [
                         skill for skill in skills
                         if skill in job_description.lower()
@@ -1126,11 +1282,13 @@ elif st.session_state.page == "matcher":
                     }
 
                 relevant_count = sum(
-                    len(x["relevant"]) for x in skill_results.values()
+                    len(x["relevant"])
+                    for x in skill_results.values()
                 )
 
                 found_count = sum(
-                    len(x["found"]) for x in skill_results.values()
+                    len(x["found"])
+                    for x in skill_results.values()
                 )
 
                 skill_score = (
@@ -1152,6 +1310,7 @@ elif st.session_state.page == "matcher":
                     st.write(f"**Company:** {company}")
 
                 a, b, c = st.columns(3)
+
                 a.metric("Overall Match", f"{overall_score}%")
                 b.metric("Keyword Match", f"{keyword_score:.1f}%")
                 c.metric("Skill Match", f"{skill_score:.1f}%")
@@ -1159,12 +1318,14 @@ elif st.session_state.page == "matcher":
                 st.progress(overall_score / 100)
 
                 st.subheader("Matched Keywords")
+
                 st.success(
                     ", ".join(sorted(matched))
                     if matched else "No matching keywords found."
                 )
 
                 st.subheader("Potentially Missing Keywords")
+
                 st.warning(
                     ", ".join(sorted(missing))
                     if missing else "No missing keywords detected."
@@ -1173,17 +1334,23 @@ elif st.session_state.page == "matcher":
                 st.subheader("Skill Category Analysis")
 
                 for category, result in skill_results.items():
+
                     with st.expander(category):
+
                         st.write("**Skills in job description:**")
+
                         st.write(
                             ", ".join(result["relevant"])
-                            if result["relevant"] else "No relevant skills found."
+                            if result["relevant"]
+                            else "No relevant skills found."
                         )
 
                         st.write("**Skills found in your CV:**")
+
                         st.write(
                             ", ".join(result["found"])
-                            if result["found"] else "No matches found."
+                            if result["found"]
+                            else "No matches found."
                         )
 
                 st.subheader("Recommendations")
@@ -1193,11 +1360,13 @@ elif st.session_state.page == "matcher":
                         "Your CV has relatively strong keyword overlap "
                         "with this job description."
                     )
+
                 elif overall_score >= 50:
                     st.info(
                         "Consider strengthening your CV with relevant "
                         "experience and skills."
                     )
+
                 else:
                     st.warning(
                         "Your CV currently has limited keyword overlap. "
@@ -1218,13 +1387,16 @@ elif st.session_state.page == "matcher":
 elif st.session_state.page == "mycv":
 
     st.title("My CV")
-    st.write("Your personal space to manage the CV documents you have saved.")
+    st.write(
+        "Your personal space to manage the CV documents you have saved."
+    )
 
     records = get_cvs()
 
     st.metric("Saved CV Documents", len(records))
 
     if not records:
+
         st.markdown("""
         <div class="feature-card">
             <h2>📄</h2>
@@ -1241,9 +1413,11 @@ elif st.session_state.page == "mycv":
             st.rerun()
 
     else:
+
         st.markdown("### Your CV Collection")
 
         for record in records:
+
             cv_id, title, data_json, created_at = record
 
             try:
@@ -1252,12 +1426,15 @@ elif st.session_state.page == "mycv":
                 data = {}
 
             with st.container(border=True):
-                c1, c2, c3 = st.columns([2.2, 1, 1])
+
+                c1, c2, c3, c4 = st.columns([2.2, 1, 1, 1])
 
                 with c1:
                     st.subheader(title)
                     st.caption(f"Saved on {created_at}")
-                    st.write(safe_text(data.get("name", "Unnamed Candidate")))
+                    st.write(
+                        safe_text(data.get("name", "Unnamed Candidate"))
+                    )
 
                 with c2:
                     if st.button(
@@ -1270,41 +1447,63 @@ elif st.session_state.page == "mycv":
 
                 with c3:
                     if st.button(
+                        "Edit CV",
+                        key=f"edit_{cv_id}",
+                        use_container_width=True
+                    ):
+                        st.session_state.cv_data = data
+                        st.session_state.editing_cv_id = cv_id
+                        st.session_state.editing_title = title
+                        st.session_state.selected_cv = None
+                        st.session_state.page = "builder"
+                        st.rerun()
+
+                with c4:
+                    if st.button(
                         "Delete",
                         key=f"delete_{cv_id}",
                         use_container_width=True
                     ):
-                        st.session_state[f"confirm_{cv_id}"] = True
+                        st.session_state.confirm_delete = cv_id
                         st.rerun()
 
-                if st.session_state.get(f"confirm_{cv_id}", False):
-                    st.warning(f"Delete '{title}'?")
+                if st.session_state.confirm_delete == cv_id:
+
+                    st.warning(f"Are you sure you want to delete '{title}'?")
 
                     x, y = st.columns(2)
 
                     with x:
                         if st.button(
                             "Yes, delete",
-                            key=f"yes_{cv_id}",
+                            key=f"yes_delete_{cv_id}",
                             type="primary"
                         ):
                             delete_cv(cv_id)
-                            st.session_state[f"confirm_{cv_id}"] = False
+                            st.session_state.confirm_delete = None
 
                             if st.session_state.selected_cv == cv_id:
                                 st.session_state.selected_cv = None
 
+                            st.success("CV deleted successfully.")
                             st.rerun()
 
                     with y:
-                        if st.button("Cancel", key=f"cancel_{cv_id}"):
-                            st.session_state[f"confirm_{cv_id}"] = False
+                        if st.button(
+                            "Cancel",
+                            key=f"cancel_delete_{cv_id}"
+                        ):
+                            st.session_state.confirm_delete = None
                             st.rerun()
 
+        # VIEW SAVED CV
+
         if st.session_state.selected_cv:
+
             selected = get_cv(st.session_state.selected_cv)
 
             if selected:
+
                 st.divider()
                 st.subheader("CV Details")
 
@@ -1312,12 +1511,16 @@ elif st.session_state.page == "mycv":
 
                 render_cv_preview(
                     saved_data,
-                    saved_data.get("template", "Classic Professional")
+                    saved_data.get(
+                        "template",
+                        "Classic Professional"
+                    )
                 )
 
                 x, y = st.columns(2)
 
                 with x:
+
                     pdf = create_cv_pdf(
                         saved_data,
                         saved_data.get("template")
@@ -1332,6 +1535,7 @@ elif st.session_state.page == "mycv":
                     )
 
                 with y:
+
                     docx = create_cv_docx(saved_data)
 
                     st.download_button(
