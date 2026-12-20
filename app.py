@@ -4,6 +4,7 @@ import json
 import re
 import io
 import time
+import base64
 from datetime import datetime, timezone
 from html import escape
 
@@ -18,8 +19,9 @@ from docx.oxml.ns import qn
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable, Table, TableStyle, Image as ReportLabImage
 from reportlab.lib.units import cm
+from PIL import Image as PILImage
 
 
 # =========================================================
@@ -766,6 +768,34 @@ st.divider()
 
 
 # =========================================================
+# 6A. PROFILE PHOTO HELPERS
+# =========================================================
+
+def process_profile_photo(uploaded_file):
+    """Resize and encode an uploaded profile photo for JSON storage."""
+    if uploaded_file is None:
+        return ""
+
+    try:
+        image = PILImage.open(uploaded_file).convert("RGB")
+        image.thumbnail((700, 700))
+        buffer = io.BytesIO()
+        image.save(buffer, format="JPEG", quality=86, optimize=True)
+        return base64.b64encode(buffer.getvalue()).decode("utf-8")
+    except Exception as exc:
+        raise ValueError("Foto tidak dapat dibaca. Gunakan JPG, JPEG, atau PNG.") from exc
+
+
+def profile_photo_bytes(photo_base64):
+    if not photo_base64:
+        return None
+    try:
+        return base64.b64decode(photo_base64)
+    except Exception:
+        return None
+
+
+# =========================================================
 # 7. PDF EXPORT
 # =========================================================
 
@@ -840,24 +870,44 @@ def create_cv_pdf(data, template):
         executive_style = ParagraphStyle(
             "ExecutiveName",
             parent=name_style,
-            textColor=colors.white
+            textColor=colors.HexColor(NAVY)
         )
-        story.append(Paragraph(name, executive_style))
-        story.append(Paragraph(contact, small_style))
-        story.append(HRFlowable(
-            width="100%", thickness=3,
-            color=colors.HexColor(NAVY)
-        ))
+        header_name_style = executive_style
     else:
-        story.append(Paragraph(name, name_style))
-        story.append(Paragraph(contact, small_style))
-        story.append(HRFlowable(
-            width="100%",
-            thickness=1 if template == "Modern Minimalist" else 2,
-            color=colors.HexColor(
-                SOFT if template == "Modern Minimalist" else NAVY
-            )
-        ))
+        header_name_style = name_style
+
+    header_text = [
+        Paragraph(name, header_name_style),
+        Paragraph(contact or "", small_style)
+    ]
+
+    photo_data = profile_photo_bytes(data.get("photo_base64", ""))
+    if photo_data:
+        photo = ReportLabImage(io.BytesIO(photo_data), width=2.6 * cm, height=2.6 * cm)
+        photo.hAlign = "RIGHT"
+        header_table = Table(
+            [[header_text, photo]],
+            colWidths=[doc.width - 3.0 * cm, 3.0 * cm]
+        )
+        header_table.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ]))
+        story.append(header_table)
+    else:
+        story.extend(header_text)
+
+    story.append(HRFlowable(
+        width="100%",
+        thickness=3 if template == "Executive" else (1 if template == "Modern Minimalist" else 2),
+        color=colors.HexColor(
+            SOFT if template == "Modern Minimalist" else NAVY
+        )
+    ))
 
     if safe_text(data.get("summary")):
         story.append(Paragraph("PROFESSIONAL SUMMARY", heading_style))
@@ -935,12 +985,6 @@ def create_cv_docx(data):
 
     template = data.get("template", "Classic Professional")
 
-    p = doc.add_paragraph()
-    run = p.add_run(safe_text(data.get("name", "Your Name")))
-    run.bold = True
-    run.font.size = Pt(24)
-    run.font.color.rgb = RGBColor(36, 71, 107)
-
     contact = " | ".join(filter(None, [
         safe_text(data.get("email")),
         safe_text(data.get("phone")),
@@ -948,11 +992,39 @@ def create_cv_docx(data):
         safe_text(data.get("linkedin"))
     ]))
 
-    p = doc.add_paragraph(contact)
+    photo_data = profile_photo_bytes(data.get("photo_base64", ""))
+    if photo_data:
+        header = doc.add_table(rows=1, cols=2)
+        header.autofit = False
+        header.columns[0].width = Inches(5.7)
+        header.columns[1].width = Inches(1.0)
+        left_cell, right_cell = header.rows[0].cells
 
-    for run in p.runs:
-        run.font.size = Pt(9)
-        run.font.color.rgb = RGBColor(113, 128, 150)
+        p = left_cell.paragraphs[0]
+        run = p.add_run(safe_text(data.get("name", "Your Name")))
+        run.bold = True
+        run.font.size = Pt(24)
+        run.font.color.rgb = RGBColor(36, 71, 107)
+
+        p = left_cell.add_paragraph(contact)
+        for run in p.runs:
+            run.font.size = Pt(9)
+            run.font.color.rgb = RGBColor(113, 128, 150)
+
+        picture_paragraph = right_cell.paragraphs[0]
+        picture_paragraph.alignment = 2
+        picture_paragraph.add_run().add_picture(io.BytesIO(photo_data), width=Inches(0.95), height=Inches(0.95))
+    else:
+        p = doc.add_paragraph()
+        run = p.add_run(safe_text(data.get("name", "Your Name")))
+        run.bold = True
+        run.font.size = Pt(24)
+        run.font.color.rgb = RGBColor(36, 71, 107)
+
+        p = doc.add_paragraph(contact)
+        for run in p.runs:
+            run.font.size = Pt(9)
+            run.font.color.rgb = RGBColor(113, 128, 150)
 
     def add_heading(title):
         p = doc.add_paragraph()
@@ -1036,17 +1108,25 @@ def render_cv_preview(data, template):
         "#DCEAF7" if template == "Executive" else "#718096"
     )
 
-    st.markdown(f"""
-    <div style="
-        background:{header_bg};
-        padding:28px;
-        border-radius:10px;
-        {border};
-        margin-bottom:15px">
-        <h1 style="color:{header_color};margin:0">{name}</h1>
-        <p style="color:{contact_color}">{contact}</p>
-    </div>
-    """, unsafe_allow_html=True)
+    photo_data = profile_photo_bytes(data.get("photo_base64", ""))
+    header_col, photo_col = st.columns([5, 1]) if photo_data else (st.container(), None)
+
+    with header_col:
+        st.markdown(f"""
+        <div style="
+            background:{header_bg};
+            padding:28px;
+            border-radius:10px;
+            {border};
+            margin-bottom:15px">
+            <h1 style="color:{header_color};margin:0">{name}</h1>
+            <p style="color:{contact_color}">{contact}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    if photo_data and photo_col is not None:
+        with photo_col:
+            st.image(photo_data, width=125)
 
     if safe_text(data.get("summary")):
         st.markdown("### PROFESSIONAL SUMMARY")
@@ -1112,7 +1192,8 @@ def initialize_builder():
         "linkedin": safe_text(data.get("linkedin")),
         "language": data.get("language", "English"),
         "summary": safe_text(data.get("summary")),
-        "skills": safe_text(data.get("skills"))
+        "skills": safe_text(data.get("skills")),
+        "photo_base64": safe_text(data.get("photo_base64"))
     }
 
     for key, config in SECTIONS.items():
@@ -1406,6 +1487,32 @@ elif st.session_state.page == "builder":
             key=f"language_{token}"
         )
 
+    st.markdown("**Profile Photo (Optional)**")
+    uploaded_photo = st.file_uploader(
+        "Upload a profile photo",
+        type=["jpg", "jpeg", "png"],
+        key=f"profile_photo_{token}",
+        help="JPG or PNG. The photo is resized before being saved with your CV."
+    )
+
+    if uploaded_photo is not None:
+        try:
+            draft["photo_base64"] = process_profile_photo(uploaded_photo)
+            st.success("Profile photo added to this CV.")
+        except ValueError as photo_error:
+            st.error(str(photo_error))
+
+    if draft.get("photo_base64"):
+        photo_preview_col, photo_action_col = st.columns([1, 3])
+        with photo_preview_col:
+            st.image(profile_photo_bytes(draft["photo_base64"]), width=120)
+        with photo_action_col:
+            st.caption("Current profile photo")
+            if st.button("Remove Photo", key=f"remove_photo_{token}"):
+                draft["photo_base64"] = ""
+                st.session_state.builder_token += 1
+                st.rerun()
+
     st.divider()
     st.subheader("Professional Summary")
 
@@ -1487,6 +1594,7 @@ Current summary: {draft['summary']}
             "language": draft["language"],
             "summary": draft["summary"],
             "skills": draft["skills"],
+            "photo_base64": draft.get("photo_base64", ""),
             "template": template
         }
 
