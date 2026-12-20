@@ -1,6 +1,10 @@
 
 import streamlit as st
 
+# ==========================================
+# BLOOMCV
+# ==========================================
+
 st.set_page_config(
     page_title="BloomCV | Build Your Future",
     page_icon="💙",
@@ -8,21 +12,36 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# =========================
-# BLOOMCV COLOR PALETTE
-# =========================
+# ==========================================
+# COLOR PALETTE
+# ==========================================
 
-POWDER = "#DCEAF7"
-SOFT_BLUE = "#A9C8E8"
-DUSTY_BLUE = "#638DB8"
 NAVY = "#24476B"
+DUSTY_BLUE = "#638DB8"
+POWDER = "#DCEAF7"
 ICE = "#F2F7FC"
 WHITE = "#FFFFFF"
 TEXT = "#475467"
 
-# =========================
+# ==========================================
+# SESSION STATE
+# ==========================================
+
+if "page" not in st.session_state:
+    st.session_state.page = "home"
+
+
+def go_home():
+    st.session_state.page = "home"
+
+
+def go_builder():
+    st.session_state.page = "builder"
+
+
+# ==========================================
 # CUSTOM CSS
-# =========================
+# ==========================================
 
 st.markdown("""
 <style>
@@ -47,12 +66,17 @@ st.markdown("""
     padding-bottom: 2rem;
 }
 
+.brand {
+    color: #24476B;
+    font-size: 28px;
+    font-weight: 800;
+}
+
 .hero {
     background: linear-gradient(135deg, #F2F7FC, #DCEAF7);
     border: 1px solid #DCEAF7;
     border-radius: 25px;
-    padding: 45px 35px;
-    min-height: 350px;
+    padding: 42px 35px;
 }
 
 .eyebrow {
@@ -71,8 +95,7 @@ st.markdown("""
     font-family: 'Playfair Display', serif;
     font-size: 48px;
     line-height: 1.15;
-    margin-top: 22px;
-    margin-bottom: 15px;
+    margin: 22px 0 15px 0;
 }
 
 .hero p {
@@ -106,7 +129,6 @@ st.markdown("""
 
 .feature-icon {
     font-size: 27px;
-    margin-bottom: 12px;
 }
 
 .feature-card h3 {
@@ -214,302 +236,388 @@ st.markdown("""
     font-size: 12px;
 }
 
-div.stButton > button,
-div.stPageLink > a {
+div.stButton > button {
     border-radius: 10px;
+    min-height: 43px;
+    font-weight: 700;
 }
 
-@media(max-width: 700px) {
-    .hero {
-        padding: 28px 22px;
-    }
+div.stButton > button[kind="primary"] {
+    background: #638DB8;
+    border-color: #638DB8;
+    color: white;
+}
 
-    .hero h1 {
-        font-size: 36px;
-    }
+div.stButton > button[kind="primary"]:hover {
+    background: #24476B;
+    border-color: #24476B;
+    color: white;
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# =========================
-# NAVIGATION
-# =========================
+# ==========================================
+# NAVIGATION BAR
+# ==========================================
 
 nav1, nav2, nav3, nav4 = st.columns([2.5, 1, 1, 1.2])
 
 with nav1:
     st.markdown(
-        "<h2 style='color:#24476B;margin:0;'>BloomCV.</h2>",
+        '<div class="brand">BloomCV.</div>',
         unsafe_allow_html=True
     )
 
 with nav2:
-    st.markdown(
-        "<p style='color:#24476B;padding-top:8px;'>Home</p>",
-        unsafe_allow_html=True
-    )
+    if st.button("Home", use_container_width=True):
+        go_home()
+        st.rerun()
 
 with nav3:
-    st.markdown(
-        "<p style='color:#667085;padding-top:8px;'>Features</p>",
-        unsafe_allow_html=True
-    )
+    if st.button("Features", use_container_width=True):
+        st.session_state.page = "features"
+        st.rerun()
 
 with nav4:
-    st.markdown(
-        "<p style='color:#667085;padding-top:8px;'>Templates</p>",
-        unsafe_allow_html=True
-    )
+    if st.button("Create CV", type="primary", use_container_width=True):
+        go_builder()
+        st.rerun()
 
 st.divider()
 
 
-# =========================
-# HERO SECTION
-# =========================
+# ==========================================
+# HOME PAGE
+# ==========================================
 
-left, right = st.columns([1.1, 0.9], gap="large")
+if st.session_state.page == "home":
 
-with left:
+    left, right = st.columns([1.1, 0.9], gap="large")
+
+    with left:
+        st.markdown("""
+        <div class="hero">
+            <span class="eyebrow">
+                YOUR CAREER JOURNEY STARTS HERE
+            </span>
+
+            <h1>Build a CV<br>That Opens Doors.</h1>
+
+            <p>
+                Your experience deserves a professional presentation.
+                Create a clean, ATS-friendly CV that tells your story
+                and brings you closer to your next opportunity.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.write("")
+
+        if st.button(
+            "Create My CV →",
+            type="primary",
+            use_container_width=True
+        ):
+            go_builder()
+            st.rerun()
+
+        st.caption(
+            "Simple. Professional. Ready for your next opportunity."
+        )
+
+    with right:
+        st.markdown("""
+        <div style="
+            background:#F2F7FC;
+            border-radius:24px;
+            padding:25px;
+            margin-top:18px;
+            border:1px solid #DCEAF7;
+        ">
+            <div style="
+                background:white;
+                border-radius:12px;
+                padding:25px;
+                box-shadow:0 8px 25px rgba(36,71,107,0.08);
+            ">
+                <div style="
+                    font-size:21px;
+                    color:#24476B;
+                    font-weight:800;
+                    border-bottom:2px solid #638DB8;
+                    padding-bottom:12px;
+                ">YOUR NAME</div>
+
+                <div style="font-size:9px;color:#667085;margin-top:8px;">
+                    email@example.com | Phone Number
+                </div>
+
+                <div style="font-size:12px;color:#638DB8;font-weight:800;margin-top:23px;">
+                    PROFESSIONAL SUMMARY
+                </div>
+                <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:8px;"></div>
+                <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:7px;width:85%;"></div>
+
+                <div style="font-size:12px;color:#638DB8;font-weight:800;margin-top:20px;">
+                    WORK EXPERIENCE
+                </div>
+                <div style="font-size:10px;color:#344054;margin-top:8px;">
+                    Job Position | Company Name
+                </div>
+                <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:8px;"></div>
+                <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:7px;width:90%;"></div>
+
+                <div style="font-size:12px;color:#638DB8;font-weight:800;margin-top:20px;">
+                    EDUCATION
+                </div>
+                <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:8px;"></div>
+            </div>
+
+            <div style="text-align:center;color:#638DB8;font-size:12px;font-weight:700;margin-top:15px;">
+                YOUR NEXT OPPORTUNITY STARTS HERE
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("<br><br>", unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-title">Everything You Need to Stand Out</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="section-subtitle">The tools you need to create a professional CV with confidence.</div>',
+        unsafe_allow_html=True
+    )
+
+    features = [
+        ("📄", "ATS-Friendly CV", "Create clean, structured resumes designed for easy system readability."),
+        ("🎨", "Professional Templates", "Choose from carefully designed professional CV layouts."),
+        ("🔎", "ATS Checker", "Review your CV structure, content, and important keywords."),
+        ("⬇️", "Easy Download", "Export your finished CV into convenient document formats.")
+    ]
+
+    cols = st.columns(4)
+
+    for col, item in zip(cols, features):
+        with col:
+            st.markdown(f"""
+            <div class="feature-card">
+                <div class="feature-icon">{item[0]}</div>
+                <h3>{item[1]}</h3>
+                <p>{item[2]}</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown("<br><br>", unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-title">Find Your Perfect CV Style</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="section-subtitle">Professional layouts for every career journey.</div>',
+        unsafe_allow_html=True
+    )
+
+    templates = [
+        ("Classic Professional", "Clean, simple, and suitable for any industry."),
+        ("Modern Minimalist", "A modern look with subtle blue accents."),
+        ("Executive", "A polished layout for experienced professionals.")
+    ]
+
+    cols = st.columns(3)
+
+    for col, template in zip(cols, templates):
+        with col:
+            st.markdown(f"""
+            <div class="template-card">
+                <div class="template-paper">
+                    <div class="paper-name">YOUR NAME</div>
+                    <div style="font-size:8px;color:#667085;margin-top:6px;">
+                        email@example.com | Phone Number
+                    </div>
+                    <div class="paper-heading">PROFESSIONAL SUMMARY</div>
+                    <div class="paper-line"></div>
+                    <div class="paper-line" style="width:80%;"></div>
+                    <div class="paper-heading">EXPERIENCE</div>
+                    <div class="paper-line"></div>
+                    <div class="paper-line" style="width:90%;"></div>
+                    <div class="paper-heading">EDUCATION</div>
+                    <div class="paper-line" style="width:75%;"></div>
+                </div>
+                <h4 style="color:#24476B;font-size:16px;margin:14px 0 5px;">
+                    {template[0]}
+                </h4>
+                <p style="color:#667085;font-size:12px;">
+                    {template[1]}
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown("<br><br>", unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="section-title">Create Your CV in 3 Simple Steps</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="section-subtitle">From your experience to a professional resume, made simple.</div>',
+        unsafe_allow_html=True
+    )
+
+    steps = [
+        ("01", "Enter Your Details", "Add your personal information, education, experience, and skills."),
+        ("02", "Choose Your Template", "Select a professional layout that suits your career goals."),
+        ("03", "Download Your CV", "Review your resume and download your finished document.")
+    ]
+
+    cols = st.columns(3)
+
+    for col, step in zip(cols, steps):
+        with col:
+            st.markdown(f"""
+            <div class="step-card">
+                <div class="step-number">{step[0]}</div>
+                <h3>{step[1]}</h3>
+                <p>{step[2]}</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown("<br><br>", unsafe_allow_html=True)
+
     st.markdown("""
-    <div class="hero">
-        <span class="eyebrow">YOUR CAREER JOURNEY STARTS HERE</span>
-        <h1>Build a CV<br>That Opens Doors.</h1>
+    <div class="cta">
+        <h2>Ready for Your Next Opportunity?</h2>
         <p>
-            Your experience deserves a professional presentation.
-            Create a clean, ATS-friendly CV that tells your story
-            and brings you closer to your next opportunity.
+            Start building a CV that represents your skills,
+            experience, and potential.
         </p>
     </div>
     """, unsafe_allow_html=True)
 
     st.write("")
 
-    st.page_link(
-        "pages/page1.py",
-        label="Create My CV →",
-        icon=":material/description:"
-    )
+    if st.button(
+        "Start Building Your CV →",
+        type="primary",
+        use_container_width=True
+    ):
+        go_builder()
+        st.rerun()
 
-    st.caption("Simple. Professional. Ready for your next opportunity.")
-
-with right:
     st.markdown("""
-    <div style="
-        background:#F2F7FC;
-        border-radius:24px;
-        padding:25px;
-        margin-top:18px;
-        border:1px solid #DCEAF7;
-    ">
-        <div style="
-            background:white;
-            border-radius:12px;
-            padding:25px;
-            box-shadow:0 8px 25px rgba(36,71,107,0.08);
-        ">
-            <div style="
-                font-size:21px;
-                color:#24476B;
-                font-weight:800;
-                border-bottom:2px solid #638DB8;
-                padding-bottom:12px;
-            ">YOUR NAME</div>
-
-            <div style="font-size:9px;color:#667085;margin-top:8px;">
-                email@example.com | +62 812 3456 7890
-            </div>
-
-            <div style="font-size:12px;color:#638DB8;font-weight:800;margin-top:23px;">
-                PROFESSIONAL SUMMARY
-            </div>
-            <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:8px;"></div>
-            <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:7px;width:85%;"></div>
-
-            <div style="font-size:12px;color:#638DB8;font-weight:800;margin-top:20px;">
-                WORK EXPERIENCE
-            </div>
-            <div style="font-size:10px;color:#344054;font-weight:700;margin-top:8px;">
-                Job Position | Company Name
-            </div>
-            <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:8px;"></div>
-            <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:7px;width:90%;"></div>
-
-            <div style="font-size:12px;color:#638DB8;font-weight:800;margin-top:20px;">
-                EDUCATION
-            </div>
-            <div style="height:5px;background:#DCEAF7;border-radius:5px;margin-top:8px;"></div>
+    <div class="footer">
+        <div style="font-size:20px;font-weight:800;color:#24476B;">
+            BloomCV.
         </div>
-        <div style="text-align:center;color:#638DB8;font-size:12px;font-weight:700;margin-top:15px;">
-            YOUR NEXT OPPORTUNITY STARTS HERE
-        </div>
+        <p>Build your future, one CV at a time.</p>
+        <p>© 2026 BloomCV. Made to support your next career journey.</p>
     </div>
     """, unsafe_allow_html=True)
 
 
-st.markdown("<br><br>", unsafe_allow_html=True)
+# ==========================================
+# FEATURES PAGE
+# ==========================================
+
+elif st.session_state.page == "features":
+
+    st.title("BloomCV Features")
+    st.caption("Everything you need to build a professional CV.")
+
+    st.info(
+        "Our platform is being developed to provide "
+        "CV building, ATS checking, template selection, "
+        "and document exporting."
+    )
+
+    if st.button("← Back to Home"):
+        go_home()
+        st.rerun()
 
 
-# =========================
-# FEATURES
-# =========================
+# ==========================================
+# CV BUILDER PAGE
+# ==========================================
 
-st.markdown(
-    '<div class="section-title">Everything You Need to Stand Out</div>',
-    unsafe_allow_html=True
-)
+elif st.session_state.page == "builder":
 
-st.markdown(
-    '<div class="section-subtitle">The tools you need to create a professional CV with confidence.</div>',
-    unsafe_allow_html=True
-)
+    st.title("Create Your CV")
+    st.caption("Your professional journey starts here.")
 
-features = [
-    ("📄", "ATS-Friendly CV", "Create clean, structured resumes designed for easy system readability."),
-    ("🎨", "Professional Templates", "Choose from carefully designed professional CV layouts."),
-    ("🔎", "ATS Checker", "Review your CV structure, content, and important keywords."),
-    ("⬇️", "Easy Download", "Export your finished CV into convenient document formats.")
-]
+    if st.button("← Back to Home"):
+        go_home()
+        st.rerun()
 
-cols = st.columns(4)
+    st.divider()
 
-for col, item in zip(cols, features):
-    with col:
-        st.markdown(f"""
-        <div class="feature-card">
-            <div class="feature-icon">{item[0]}</div>
-            <h3>{item[1]}</h3>
-            <p>{item[2]}</p>
-        </div>
-        """, unsafe_allow_html=True)
+    st.subheader("Personal Information")
 
+    name = st.text_input("Full Name")
+    email = st.text_input("Email Address")
+    phone = st.text_input("Phone Number")
+    location = st.text_input("City / Location")
+    linkedin = st.text_input("LinkedIn Profile")
 
-st.markdown("<br><br>", unsafe_allow_html=True)
+    st.subheader("Professional Summary")
 
+    summary = st.text_area(
+        "Write a short professional summary",
+        height=120
+    )
 
-# =========================
-# TEMPLATES
-# =========================
+    st.subheader("Education")
 
-st.markdown(
-    '<div class="section-title">Find Your Perfect CV Style</div>',
-    unsafe_allow_html=True
-)
+    education = st.text_area(
+        "Education history",
+        placeholder="University, major, graduation year, GPA..."
+    )
 
-st.markdown(
-    '<div class="section-subtitle">Professional layouts for every career journey.</div>',
-    unsafe_allow_html=True
-)
+    st.subheader("Work Experience")
 
-templates = [
-    ("Classic Professional", "Clean, simple, and suitable for any industry."),
-    ("Modern Minimalist", "A modern look with subtle blue accents."),
-    ("Executive", "A polished layout for experienced professionals.")
-]
+    experience = st.text_area(
+        "Work experience",
+        placeholder="Position, company, employment period, responsibilities..."
+    )
 
-cols = st.columns(3)
+    st.subheader("Skills")
 
-for col, template in zip(cols, templates):
-    with col:
-        st.markdown(f"""
-        <div class="template-card">
-            <div class="template-paper">
-                <div class="paper-name">YOUR NAME</div>
-                <div style="font-size:8px;color:#667085;margin-top:6px;">
-                    email@example.com | Phone Number
-                </div>
-                <div class="paper-heading">PROFESSIONAL SUMMARY</div>
-                <div class="paper-line"></div>
-                <div class="paper-line" style="width:80%;"></div>
-                <div class="paper-heading">EXPERIENCE</div>
-                <div class="paper-line"></div>
-                <div class="paper-line" style="width:90%;"></div>
-                <div class="paper-heading">EDUCATION</div>
-                <div class="paper-line" style="width:75%;"></div>
-            </div>
-            <h4 style="color:#24476B;font-size:16px;margin:14px 0 5px;">
-                {template[0]}
-            </h4>
-            <p style="color:#667085;font-size:12px;">
-                {template[1]}
-            </p>
-        </div>
-        """, unsafe_allow_html=True)
+    skills = st.text_area(
+        "Your skills",
+        placeholder="Communication, Microsoft Excel, Python..."
+    )
 
+    st.divider()
 
-st.markdown("<br><br>", unsafe_allow_html=True)
+    st.subheader("Your Information Preview")
 
+    if name or email or phone:
+        st.markdown(f"### {name if name else 'Your Name'}")
+        st.write(email)
+        st.write(phone)
+        st.write(location)
+        st.write(linkedin)
 
-# =========================
-# HOW IT WORKS
-# =========================
+        st.markdown("**Professional Summary**")
+        st.write(summary if summary else "Not filled yet.")
 
-st.markdown(
-    '<div class="section-title">Create Your CV in 3 Simple Steps</div>',
-    unsafe_allow_html=True
-)
+        st.markdown("**Education**")
+        st.write(education if education else "Not filled yet.")
 
-st.markdown(
-    '<div class="section-subtitle">From your experience to a professional resume, made simple.</div>',
-    unsafe_allow_html=True
-)
+        st.markdown("**Work Experience**")
+        st.write(experience if experience else "Not filled yet.")
 
-steps = [
-    ("01", "Enter Your Details", "Add your personal information, education, experience, and skills."),
-    ("02", "Choose Your Template", "Select a professional layout that suits your career goals."),
-    ("03", "Download Your CV", "Review your resume and download your finished document.")
-]
+        st.markdown("**Skills**")
+        st.write(skills if skills else "Not filled yet.")
+    else:
+        st.caption("Fill in your information to see a preview here.")
 
-cols = st.columns(3)
-
-for col, step in zip(cols, steps):
-    with col:
-        st.markdown(f"""
-        <div class="step-card">
-            <div class="step-number">{step[0]}</div>
-            <h3>{step[1]}</h3>
-            <p>{step[2]}</p>
-        </div>
-        """, unsafe_allow_html=True)
-
-
-st.markdown("<br><br>", unsafe_allow_html=True)
-
-
-# =========================
-# CALL TO ACTION
-# =========================
-
-st.markdown("""
-<div class="cta">
-    <h2>Ready for Your Next Opportunity?</h2>
-    <p>
-        Start building a CV that represents your skills,
-        experience, and potential.
-    </p>
-</div>
-""", unsafe_allow_html=True)
-
-st.write("")
-
-st.page_link(
-    "pages/page1.py",
-    label="Start Building Your CV →",
-    icon=":material/arrow_forward:"
-)
-
-
-# =========================
-# FOOTER
-# =========================
-
-st.markdown("""
-<div class="footer">
-    <div style="font-size:20px;font-weight:800;color:#24476B;">
-        BloomCV.
-    </div>
-    <p>Build your future, one CV at a time.</p>
-    <p>© 2026 BloomCV. Made to support your next career journey.</p>
-</div>
-""", unsafe_allow_html=True)
+    st.warning(
+        "This is the initial CV Builder form. "
+        "PDF and Word export will be added in the next development stage."
+    )
