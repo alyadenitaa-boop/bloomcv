@@ -29,7 +29,7 @@ from PIL import Image as PILImage
 # =========================================================
 
 st.set_page_config(
-    page_title="BloomCV - Free CV Maker & AI Resume Builder",
+    page_title="BloomCV | Build Your Future",
     page_icon="🌸",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -265,10 +265,6 @@ def render_auth_screen():
       <div style="font-size:48px">🌸</div>
       <h1 style="color:#24476B;margin-bottom:4px">Welcome to BloomCV</h1>
       <p style="color:#718096">Build your future, one CV at a time.</p>
-      <p style="color:#718096;max-width:680px;margin:12px auto 0;line-height:1.7">
-        BloomCV is a free online CV maker that helps you create professional,
-        ATS-friendly resumes with AI-powered writing assistance and customizable templates.
-      </p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -647,8 +643,84 @@ div.stButton > button[kind="primary"]:hover {
     margin-bottom: 12px;
 }
 
-.feature-card {
-    min-height: 155px;
+/* Home feature cards: one shared CSS grid, identical card dimensions */
+.home-feature-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 18px;
+    width: 100%;
+    align-items: stretch;
+    margin: 18px 0 30px;
+}
+
+.home-feature-card {
+    width: 100%;
+    height: 245px;
+    min-height: 245px;
+    max-height: 245px;
+    box-sizing: border-box;
+    background: #FFFFFF;
+    border: 1px solid #E2ECF5;
+    border-radius: 18px;
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.home-feature-card .feature-icon {
+    height: 52px;
+    min-height: 52px;
+    font-size: 30px;
+    display: flex;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.home-feature-card h3 {
+    color: #24476B;
+    font-size: 18px;
+    line-height: 1.4;
+    min-height: 26px;
+    margin: 0 0 12px 0;
+}
+
+.home-feature-card p {
+    color: #718096;
+    font-size: 14px;
+    line-height: 1.7;
+    margin: 0;
+}
+
+@media (max-width: 1100px) {
+    .home-feature-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .home-feature-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .home-feature-card {
+        height: 225px;
+        min-height: 225px;
+        max-height: 225px;
+        padding: 20px 16px;
+    }
+    .home-feature-card h3 {
+        font-size: 16px;
+    }
+    .home-feature-card p {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    .home-feature-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .feature-card h3 {
@@ -1412,13 +1484,6 @@ if st.session_state.page == "home":
     </div>
     """, unsafe_allow_html=True)
 
-    st.markdown(
-        "BloomCV is a free online CV maker and AI resume builder. "
-        "Create a professional, ATS-friendly CV, improve your writing with AI, "
-        "check your resume, and compare it with job descriptions.",
-        help="Create and manage your professional CV with BloomCV."
-    )
-
     c1, c2 = st.columns(2)
 
     with c1:
@@ -1449,17 +1514,21 @@ if st.session_state.page == "home":
         ("💾", "My CV", "Save, edit, and manage your CV documents.")
     ]
 
-    cols = st.columns(5)
+    feature_cards_html = "".join(
+        f"""
+        <div class="home-feature-card">
+            <div class="feature-icon">{item[0]}</div>
+            <h3>{item[1]}</h3>
+            <p>{item[2]}</p>
+        </div>
+        """
+        for item in features
+    )
 
-    for col, item in zip(cols, features):
-        with col:
-            st.markdown(f"""
-            <div class="feature-card">
-                <h2>{item[0]}</h2>
-                <h3>{item[1]}</h3>
-                <p>{item[2]}</p>
-            </div>
-            """, unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="home-feature-grid">{feature_cards_html}</div>',
+        unsafe_allow_html=True
+    )
 
     st.markdown(
         '<div class="section-title">How BloomCV Works</div>',
