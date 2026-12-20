@@ -1,5 +1,21 @@
 
 import streamlit as st
+import io
+from xml.sax.saxutils import escape
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_LEFT
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    HRFlowable
+)
+
+from docx import Document
+from docx.shared import Inches, Pt, RGBColor
 
 # ==================================================
 # BLOOMCV | HOME + CV BUILDER
