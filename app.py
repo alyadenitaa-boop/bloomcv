@@ -12,15 +12,13 @@ from docx import Document
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, HRFlowable
-)
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
 from reportlab.lib.units import cm
 
 
-# =========================================================
-# CONFIGURATION
-# =========================================================
+# =====================================================
+# 1. CONFIGURATION
+# =====================================================
 
 st.set_page_config(
     page_title="BloomCV | Build Your Future",
@@ -40,9 +38,9 @@ TEXT = "#263B50"
 MUTED = "#718096"
 
 
-# =========================================================
-# DATABASE
-# =========================================================
+# =====================================================
+# 2. DATABASE
+# =====================================================
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -62,11 +60,8 @@ def save_cv(title, data):
     conn = sqlite3.connect(DB_PATH)
     conn.execute(
         "INSERT INTO cvs (title, data, created_at) VALUES (?, ?, ?)",
-        (
-            title,
-            json.dumps(data, ensure_ascii=False),
-            datetime.now().strftime("%d %B %Y, %H:%M")
-        )
+        (title, json.dumps(data, ensure_ascii=False),
+         datetime.now().strftime("%d %B %Y, %H:%M"))
     )
     conn.commit()
     conn.close()
@@ -84,7 +79,7 @@ def get_cvs():
 def get_cv(cv_id):
     conn = sqlite3.connect(DB_PATH)
     row = conn.execute(
-        "SELECT id, title, data, created_at FROM cvs WHERE id = ?",
+        "SELECT id, title, data, created_at FROM cvs WHERE id=?",
         (cv_id,)
     ).fetchone()
     conn.close()
@@ -93,7 +88,7 @@ def get_cv(cv_id):
 
 def delete_cv(cv_id):
     conn = sqlite3.connect(DB_PATH)
-    conn.execute("DELETE FROM cvs WHERE id = ?", (cv_id,))
+    conn.execute("DELETE FROM cvs WHERE id=?", (cv_id,))
     conn.commit()
     conn.close()
 
@@ -101,9 +96,9 @@ def delete_cv(cv_id):
 init_db()
 
 
-# =========================================================
-# SESSION STATE
-# =========================================================
+# =====================================================
+# 3. SESSION STATE
+# =====================================================
 
 if "page" not in st.session_state:
     st.session_state.page = "home"
@@ -119,52 +114,62 @@ def navigate(page):
     st.session_state.page = page
 
 
-# =========================================================
-# CSS
-# =========================================================
+# =====================================================
+# 4. GLOBAL CSS - FIX HEADER CLIPPING
+# =====================================================
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+
+/* GLOBAL */
 
 html, body, [class*="css"] {
     font-family: 'DM Sans', sans-serif;
 }
 
 .stApp {
-    background-color: #F2F7FC;
+    background: #F2F7FC;
     color: #263B50;
 }
 
-.block-container {
-    max-width: 1350px;
-    padding-top: 1.1rem;
-    padding-bottom: 3rem;
-    padding-left: 2rem;
-    padding-right: 2rem;
+/* IMPORTANT: SAFE SPACE BELOW STREAMLIT HEADER */
+
+div[data-testid="stAppViewContainer"] section.main > div.block-container {
+    max-width: 1350px !important;
+    padding-top: 3.5rem !important;
+    padding-bottom: 3rem !important;
+    padding-left: 2.5rem !important;
+    padding-right: 2.5rem !important;
 }
 
-/* HEADER */
+/* HEADER BRAND */
 
 .brand-header {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 0 18px 0;
-    min-height: 55px;
+    gap: 12px;
+    min-height: 65px;
+    padding: 8px 0 16px 0;
+    margin-top: 0;
+    overflow: visible;
 }
 
 .brand-icon {
-    font-size: 34px;
-    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 37px;
+    line-height: 1.3;
+    flex-shrink: 0;
 }
 
 .brand-name {
     color: #24476B;
-    font-size: 29px;
+    font-size: 31px;
     font-weight: 800;
-    letter-spacing: -1.3px;
-    line-height: 1.2;
+    letter-spacing: -1.4px;
+    line-height: 1.3;
 }
 
 /* NAVIGATION */
@@ -174,15 +179,15 @@ div[data-testid="stHorizontalBlock"] {
 }
 
 div.stButton > button {
-    min-height: 46px;
+    min-height: 48px;
     border-radius: 12px;
     border: 1px solid #A9C8E8;
     background: #FFFFFF;
     color: #24476B;
     font-family: 'DM Sans', sans-serif;
-    font-weight: 600;
     font-size: 14px;
-    transition: all 0.2s ease;
+    font-weight: 600;
+    transition: 0.2s ease;
 }
 
 div.stButton > button:hover {
@@ -193,8 +198,8 @@ div.stButton > button:hover {
 
 div.stButton > button[kind="primary"] {
     background: #24476B;
-    border: 1px solid #24476B;
     color: white;
+    border: 1px solid #24476B;
 }
 
 div.stButton > button[kind="primary"]:hover {
@@ -202,13 +207,25 @@ div.stButton > button[kind="primary"]:hover {
     color: white;
 }
 
+/* DIVIDERS AND SPACING */
+
+div[data-testid="stMarkdownContainer"] hr {
+    margin-top: 12px;
+    margin-bottom: 15px;
+    border-color: #DCE5EE;
+}
+
+div[data-testid="stVerticalBlock"] {
+    gap: 0.8rem;
+}
+
 /* HERO */
 
 .hero {
     background: linear-gradient(120deg, #DCEAF7, #A9C8E8);
-    padding: 65px 55px;
+    padding: 58px 55px;
     border-radius: 24px;
-    margin: 25px 0 30px 0;
+    margin: 12px 0 30px 0;
 }
 
 .hero h1 {
@@ -216,13 +233,14 @@ div.stButton > button[kind="primary"]:hover {
     font-weight: 800;
     color: #24476B;
     line-height: 1.15;
+    margin-bottom: 18px;
 }
 
 .hero p {
     color: #365675;
     font-size: 17px;
-    max-width: 650px;
     line-height: 1.7;
+    max-width: 680px;
 }
 
 /* SECTION */
@@ -231,7 +249,7 @@ div.stButton > button[kind="primary"]:hover {
     color: #24476B;
     font-size: 27px;
     font-weight: 800;
-    margin-top: 32px;
+    margin-top: 28px;
     margin-bottom: 8px;
 }
 
@@ -246,7 +264,7 @@ div.stButton > button[kind="primary"]:hover {
     border: 1px solid #E2ECF5;
     border-radius: 18px;
     padding: 23px;
-    min-height: 165px;
+    min-height: 160px;
     margin-bottom: 12px;
 }
 
@@ -305,25 +323,26 @@ div[data-testid="stMetric"] {
     border: 1px solid #E2ECF5;
 }
 
-/* DIVIDER */
-
-hr {
-    border-color: #DCE5EE;
-}
-
 /* FOOTER */
 
 .footer {
     text-align: center;
-    padding: 20px 0;
+    padding: 22px 0;
     color: #718096;
     font-size: 13px;
 }
 
+/* MOBILE */
+
 @media (max-width: 768px) {
-    .block-container {
-        padding-left: 1rem;
-        padding-right: 1rem;
+    div[data-testid="stAppViewContainer"] section.main > div.block-container {
+        padding-top: 2rem !important;
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+
+    .brand-name {
+        font-size: 26px;
     }
 
     .hero {
@@ -333,18 +352,14 @@ hr {
     .hero h1 {
         font-size: 32px;
     }
-
-    .brand-name {
-        font-size: 25px;
-    }
 }
 </style>
 """, unsafe_allow_html=True)
 
 
-# =========================================================
-# HEADER AND NAVIGATION
-# =========================================================
+# =====================================================
+# 5. HEADER AND NAVIGATION
+# =====================================================
 
 st.markdown("""
 <div class="brand-header">
@@ -375,13 +390,13 @@ for column, (label, page) in zip(nav_columns, pages):
             navigate(page)
             st.rerun()
 
-st.markdown("<div style='height:18px'></div>", unsafe_allow_html=True)
+st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 st.divider()
 
 
-# =========================================================
-# HELPER FUNCTIONS
-# =========================================================
+# =====================================================
+# 6. HELPER FUNCTIONS
+# =====================================================
 
 def safe_text(value):
     return str(value).strip() if value else ""
@@ -553,6 +568,7 @@ def create_cv_docx(data):
 
 def render_cv_preview(data, template):
     name = escape(safe_text(data.get("name", "Your Name")))
+
     contact = escape(" | ".join([
         safe_text(data.get("email")),
         safe_text(data.get("phone")),
@@ -597,9 +613,9 @@ def render_cv_preview(data, template):
             """, unsafe_allow_html=True)
 
 
-# =========================================================
-# HOME
-# =========================================================
+# =====================================================
+# 7. HOME PAGE
+# =====================================================
 
 if st.session_state.page == "home":
 
@@ -613,11 +629,14 @@ if st.session_state.page == "home":
     </div>
     """, unsafe_allow_html=True)
 
-    c1, c2 = st.columns([1, 1])
+    c1, c2 = st.columns(2)
 
     with c1:
-        if st.button("Create Your CV →", type="primary",
-                     use_container_width=True):
+        if st.button(
+            "Create Your CV →",
+            type="primary",
+            use_container_width=True
+        ):
             navigate("builder")
             st.rerun()
 
@@ -679,25 +698,23 @@ if st.session_state.page == "home":
             """, unsafe_allow_html=True)
 
 
-# =========================================================
-# FEATURES
-# =========================================================
+# =====================================================
+# 8. FEATURES PAGE
+# =====================================================
 
 elif st.session_state.page == "features":
 
     st.title("Explore BloomCV Features")
-    st.write(
-        "Tools designed to make your job application preparation easier."
-    )
+    st.write("Tools designed to make your job application preparation easier.")
 
-    feature_details = [
+    details = [
         ("📝 CV Builder", "Create a professional CV using structured fields and customizable templates."),
         ("🤖 ATS Checker", "Analyze CV content, section completeness, contact information, and job keywords."),
         ("🎯 Job Matcher", "Compare your CV against a job description to identify relevant and missing keywords."),
         ("💾 My CV", "Save, revisit, and manage your CV documents.")
     ]
 
-    for title, description in feature_details:
+    for title, description in details:
         st.markdown(f"""
         <div class="feature-card">
             <h3>{title}</h3>
@@ -705,15 +722,12 @@ elif st.session_state.page == "features":
         </div>
         """, unsafe_allow_html=True)
 
-    st.info(
-        "BloomCV provides preliminary CV analysis. "
-        "Its scores are indicators, not official ATS results."
-    )
+    st.info("BloomCV provides preliminary CV analysis, not official ATS results.")
 
 
-# =========================================================
-# CV BUILDER
-# =========================================================
+# =====================================================
+# 9. CREATE CV PAGE
+# =====================================================
 
 elif st.session_state.page == "builder":
 
@@ -734,15 +748,10 @@ elif st.session_state.page == "builder":
         with c2:
             location = st.text_input("Location")
             linkedin = st.text_input("LinkedIn / Portfolio URL")
-            language = st.selectbox(
-                "CV Language", ["English", "Indonesian"]
-            )
+            language = st.selectbox("CV Language", ["English", "Indonesian"])
 
         st.subheader("Professional Summary")
-        summary = st.text_area(
-            "Write a short professional introduction",
-            height=110
-        )
+        summary = st.text_area("Write a short professional introduction", height=110)
 
         st.subheader("Work Experience")
         experience = st.text_area(
@@ -763,30 +772,17 @@ elif st.session_state.page == "builder":
         )
 
         st.subheader("Skills")
-        skills = st.text_area(
-            "List your relevant technical and soft skills",
-            height=90
-        )
+        skills = st.text_area("List your relevant technical and soft skills", height=90)
 
         st.subheader("Certifications")
-        certifications = st.text_area(
-            "Certification Name, Issuer, Year",
-            height=80
-        )
+        certifications = st.text_area("Certification Name, Issuer, Year", height=80)
 
         st.subheader("Projects")
-        projects = st.text_area(
-            "Project Name, Description, Role, Results",
-            height=90
-        )
+        projects = st.text_area("Project Name, Description, Role, Results", height=90)
 
         template = st.selectbox(
             "Choose CV Template",
-            [
-                "Classic Professional",
-                "Modern Minimalist",
-                "Executive"
-            ]
+            ["Classic Professional", "Modern Minimalist", "Executive"]
         )
 
         submitted = st.form_submit_button(
@@ -821,7 +817,7 @@ elif st.session_state.page == "builder":
         st.divider()
         st.subheader("CV Preview")
 
-        render_cv_preview(data, data.get("template", "Classic Professional"))
+        render_cv_preview(data, data.get("template"))
 
         st.subheader("Download Your CV")
 
@@ -866,16 +862,14 @@ elif st.session_state.page == "builder":
                 st.rerun()
 
 
-# =========================================================
-# ATS CHECKER
-# =========================================================
+# =====================================================
+# 10. ATS CHECKER
+# =====================================================
 
 elif st.session_state.page == "ats":
 
     st.title("ATS Checker")
-    st.write(
-        "Review your CV and identify areas that may need improvement."
-    )
+    st.write("Review your CV and identify areas that may need improvement.")
 
     uploaded = st.file_uploader(
         "Upload your CV",
@@ -898,8 +892,7 @@ elif st.session_state.page == "ats":
 
             if not text.strip():
                 st.error(
-                    "We could not extract text from this file. "
-                    "Scanned PDFs may require OCR."
+                    "We could not extract text. Scanned PDFs may require OCR."
                 )
 
             else:
@@ -932,10 +925,12 @@ elif st.session_state.page == "ats":
                 word_count = len(text.split())
 
                 section_score = sum(results.values()) / len(results) * 60
+
                 contact_score = (
                     (20 if email_found else 0) +
                     (10 if phone_found else 0)
                 )
+
                 length_score = (
                     10 if 250 <= word_count <= 900
                     else 5 if word_count >= 100
@@ -952,10 +947,7 @@ elif st.session_state.page == "ats":
                 a, b, c = st.columns(3)
                 a.metric("Preliminary Score", f"{total_score}/100")
                 b.metric("Word Count", word_count)
-                c.metric(
-                    "Sections Found",
-                    f"{sum(results.values())}/{len(sections)}"
-                )
+                c.metric("Sections Found", f"{sum(results.values())}/{len(sections)}")
 
                 st.progress(total_score / 100)
 
@@ -1028,9 +1020,9 @@ elif st.session_state.page == "ats":
                 )
 
 
-# =========================================================
-# JOB MATCHER
-# =========================================================
+# =====================================================
+# 11. JOB MATCHER
+# =====================================================
 
 elif st.session_state.page == "matcher":
 
@@ -1063,9 +1055,7 @@ elif st.session_state.page == "matcher":
             cv_text = extract_uploaded_text(uploaded).lower()
 
             if not cv_text.strip():
-                st.error(
-                    "Could not extract CV text. Scanned PDFs may require OCR."
-                )
+                st.error("Could not extract CV text. Scanned PDFs may require OCR.")
 
             else:
                 stopwords = {
@@ -1215,22 +1205,20 @@ elif st.session_state.page == "matcher":
                     )
 
                 st.info(
-                    "The score is based on keyword overlap and predefined "
-                    "skill categories. It is not an official ATS result. "
+                    "This score uses keyword overlap and predefined skill "
+                    "categories. It is not an official ATS result. "
                     "Only include skills and experience you genuinely have."
                 )
 
 
-# =========================================================
-# MY CV
-# =========================================================
+# =====================================================
+# 12. MY CV
+# =====================================================
 
 elif st.session_state.page == "mycv":
 
     st.title("My CV")
-    st.write(
-        "Your personal space to manage the CV documents you have saved."
-    )
+    st.write("Your personal space to manage the CV documents you have saved.")
 
     records = get_cvs()
 
@@ -1269,9 +1257,7 @@ elif st.session_state.page == "mycv":
                 with c1:
                     st.subheader(title)
                     st.caption(f"Saved on {created_at}")
-                    st.write(
-                        safe_text(data.get("name", "Unnamed Candidate"))
-                    )
+                    st.write(safe_text(data.get("name", "Unnamed Candidate")))
 
                 with c2:
                     if st.button(
@@ -1365,14 +1351,13 @@ elif st.session_state.page == "mycv":
     st.caption(
         "Note: This prototype uses local SQLite storage. "
         "Streamlit Cloud local files may not persist across restarts "
-        "or redeployments. A persistent external database is recommended "
-        "for a production application."
+        "or redeployments. A persistent external database is recommended."
     )
 
 
-# =========================================================
-# FOOTER
-# =========================================================
+# =====================================================
+# 13. FOOTER
+# =====================================================
 
 st.markdown("""
 <div class="footer">
