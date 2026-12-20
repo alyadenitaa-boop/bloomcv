@@ -1,7 +1,13 @@
 
 import streamlit as st
 import io
+import re
+from collections import Counter
 from xml.sax.saxutils import escape
+
+from pypdf import PdfReader
+from docx import Document
+from docx.shared import Inches, Pt, RGBColor
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -9,8 +15,6 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, HRFlowable
 )
-from docx import Document
-from docx.shared import Inches, Pt, RGBColor
 
 
 # =====================================================
@@ -38,7 +42,7 @@ def navigate(page):
 
 
 # =====================================================
-# DESIGN SYSTEM
+# GLOBAL STYLE
 # =====================================================
 
 st.html("""
@@ -121,8 +125,6 @@ st.html("""
     margin-bottom: 28px;
 }
 
-/* FEATURE CARDS */
-
 .feature-card {
     background: #F2F7FC;
     border: 1px solid #E0EBF7;
@@ -151,8 +153,6 @@ st.html("""
     font-size: 13px;
     line-height: 1.7;
 }
-
-/* TEMPLATE CARDS */
 
 .template-card {
     background: white;
@@ -193,41 +193,16 @@ st.html("""
     margin-top: 7px;
 }
 
-.template-card h3 {
-    color: #24476B;
-    font-size: 15px;
-    margin-top: 14px;
-}
-
-.template-card p {
-    color: #667085;
-    font-size: 12px;
-}
-
-/* CV PREVIEW */
-
 .cv-document {
     background: white;
     border: 1px solid #DCEAF7;
     border-radius: 7px;
     padding: 27px;
-    min-height: 700px;
+    min-height: 650px;
     box-shadow: 0 5px 20px rgba(36,71,107,.07);
     color: #344054;
     font-family: Arial,sans-serif;
     overflow-wrap: anywhere;
-}
-
-.cv-document h2 {
-    font-size: 23px;
-    margin: 0 0 6px;
-}
-
-.cv-document .contact {
-    font-size: 10px;
-    color: #667085;
-    line-height: 1.7;
-    margin-bottom: 15px;
 }
 
 .cv-document .cv-section {
@@ -246,7 +221,6 @@ st.html("""
     font-size: 11px;
     line-height: 1.7;
     margin: 0;
-    white-space: normal;
 }
 
 .step-card {
@@ -343,13 +317,13 @@ div.stButton > button[kind="primary"]:hover {
 
 
 # =====================================================
-# NAVIGATION
+# NAVIGATION BAR
 # =====================================================
 
 st.html('<div style="height:48px"></div>')
 
-n1, n2, n3, n4, n5 = st.columns(
-    [2.2, .9, 1, 1.1, .8],
+n1, n2, n3, n4, n5, n6 = st.columns(
+    [2.0, .75, .85, 1.0, 1.0, .8],
     gap="small",
     vertical_alignment="center"
 )
@@ -372,6 +346,11 @@ with n4:
         navigate("builder")
         st.rerun()
 
+with n5:
+    if st.button("ATS Checker", use_container_width=True):
+        navigate("ats")
+        st.rerun()
+
 st.divider()
 
 
@@ -384,6 +363,7 @@ if st.session_state.page == "home":
     left, right = st.columns([1.05, .95], gap="large")
 
     with left:
+
         st.html("""
         <div class="hero">
             <span class="eyebrow">YOUR CAREER JOURNEY STARTS HERE</span>
@@ -406,12 +386,15 @@ if st.session_state.page == "home":
         st.caption("Simple. Professional. Ready for your next opportunity.")
 
     with right:
+
         st.html("""
         <div class="cv-document" style="min-height:345px">
             <h2 style="color:#24476B;border-bottom:2px solid #638DB8;padding-bottom:10px">
                 YOUR NAME
             </h2>
-            <div class="contact">email@example.com | Phone Number</div>
+            <div style="font-size:10px;color:#667085">
+                email@example.com | Phone Number
+            </div>
             <div class="cv-section"><h4>PROFESSIONAL SUMMARY</h4>
                 <p>Professional summary and career profile.</p></div>
             <div class="cv-section"><h4>WORK EXPERIENCE</h4>
@@ -466,7 +449,7 @@ if st.session_state.page == "home":
     </div>
     """)
 
-    template_names = [
+    templates = [
         ("Classic Professional", "Clean, simple, and ATS-friendly."),
         ("Modern Minimalist", "A contemporary look with blue accents."),
         ("Executive", "A polished design for experienced professionals.")
@@ -474,7 +457,7 @@ if st.session_state.page == "home":
 
     cols = st.columns(3)
 
-    for col, item in zip(cols, template_names):
+    for col, item in zip(cols, templates):
         with col:
             st.html(f"""
             <div class="template-card">
@@ -598,15 +581,12 @@ elif st.session_state.page == "builder":
 
     st.divider()
 
-    settings1, settings2 = st.columns(2)
+    s1, s2 = st.columns(2)
 
-    with settings1:
-        language = st.selectbox(
-            "CV Language / Bahasa CV",
-            ["English", "Indonesia"]
-        )
+    with s1:
+        language = st.selectbox("CV Language", ["English", "Indonesia"])
 
-    with settings2:
+    with s2:
         template = st.selectbox(
             "Choose Your Template",
             ["Classic Professional", "Modern Minimalist", "Executive"]
@@ -614,153 +594,73 @@ elif st.session_state.page == "builder":
 
     is_id = language == "Indonesia"
 
-    # Template design settings
-    template_settings = {
-        "Classic Professional": {
-            "accent": "#24476B",
-            "header": "light",
-            "font": "Helvetica",
-            "description": "Formal single-column layout"
-        },
-        "Modern Minimalist": {
-            "accent": "#638DB8",
-            "header": "modern",
-            "font": "Helvetica",
-            "description": "Modern blue-accent layout"
-        },
-        "Executive": {
-            "accent": "#344054",
-            "header": "dark",
-            "font": "Helvetica",
-            "description": "Executive navy header layout"
-        }
-    }
-
-    design = template_settings[template]
-    accent = design["accent"]
+    accent = {
+        "Classic Professional": "#24476B",
+        "Modern Minimalist": "#638DB8",
+        "Executive": "#344054"
+    }[template]
 
     labels = {
-        "English": {
-            "summary": "PROFESSIONAL SUMMARY",
-            "experience": "WORK EXPERIENCE",
-            "education": "EDUCATION",
-            "organization": "ORGANIZATION EXPERIENCE",
-            "skills": "SKILLS",
-            "certifications": "CERTIFICATIONS",
-            "projects": "PROJECTS"
-        },
-        "Indonesia": {
-            "summary": "PROFIL PROFESIONAL",
-            "experience": "PENGALAMAN KERJA",
-            "education": "PENDIDIKAN",
-            "organization": "PENGALAMAN ORGANISASI",
-            "skills": "KEAHLIAN",
-            "certifications": "SERTIFIKASI",
-            "projects": "PROYEK"
-        }
+        "English": [
+            "PROFESSIONAL SUMMARY",
+            "WORK EXPERIENCE",
+            "EDUCATION",
+            "ORGANIZATION EXPERIENCE",
+            "SKILLS",
+            "CERTIFICATIONS",
+            "PROJECTS"
+        ],
+        "Indonesia": [
+            "PROFIL PROFESIONAL",
+            "PENGALAMAN KERJA",
+            "PENDIDIKAN",
+            "PENGALAMAN ORGANISASI",
+            "KEAHLIAN",
+            "SERTIFIKASI",
+            "PROYEK"
+        ]
     }[language]
 
-    # -------------------------------------------------
-    # FORM
-    # -------------------------------------------------
+    f, p = st.columns([1, 1], gap="large")
 
-    form_col, preview_col = st.columns([1, 1], gap="large")
+    with f:
 
-    with form_col:
+        st.subheader("Personal Information" if not is_id else "Informasi Pribadi")
 
-        st.subheader("Informasi Pribadi" if is_id else "Personal Information")
-
-        name = st.text_input(
-            "Nama Lengkap" if is_id else "Full Name",
-            key="cv_name"
-        )
-
-        job_title = st.text_input(
-            "Posisi Profesional" if is_id else "Professional Title",
-            key="cv_job"
-        )
-
+        name = st.text_input("Full Name" if not is_id else "Nama Lengkap", key="cv_name")
+        job = st.text_input("Professional Title" if not is_id else "Posisi Profesional", key="cv_job")
         email = st.text_input("Email", key="cv_email")
-        phone = st.text_input("Nomor Telepon" if is_id else "Phone Number", key="cv_phone")
-        location = st.text_input("Domisili" if is_id else "Location", key="cv_location")
+        phone = st.text_input("Phone Number" if not is_id else "Nomor Telepon", key="cv_phone")
+        location = st.text_input("Location" if not is_id else "Domisili", key="cv_location")
         linkedin = st.text_input("LinkedIn / Portfolio", key="cv_linkedin")
 
         st.divider()
 
-        st.subheader("Profil Profesional" if is_id else "Professional Summary")
-        summary = st.text_area(
-            "Ringkasan Profil" if is_id else "Professional Summary",
-            height=110,
-            key="cv_summary"
-        )
-
-        st.divider()
-
-        st.subheader("Pengalaman Kerja" if is_id else "Work Experience")
-        experience = st.text_area(
-            "Pengalaman Kerja" if is_id else "Work Experience",
-            height=130,
-            key="cv_experience"
-        )
-
-        st.divider()
-
-        st.subheader("Pendidikan" if is_id else "Education")
-        education = st.text_area(
-            "Riwayat Pendidikan" if is_id else "Education History",
-            height=100,
-            key="cv_education"
-        )
-
-        st.divider()
-
-        st.subheader("Pengalaman Organisasi" if is_id else "Organization Experience")
-        organization = st.text_area(
-            "Pengalaman Organisasi" if is_id else "Organization Experience",
-            height=100,
-            key="cv_organization"
-        )
-
-        st.divider()
-
-        st.subheader("Keahlian" if is_id else "Skills")
-        skills = st.text_area(
-            "Keahlian" if is_id else "Skills",
-            key="cv_skills"
-        )
-
-        st.divider()
-
-        st.subheader("Sertifikasi dan Proyek" if is_id else "Certifications and Projects")
-        certifications = st.text_area(
-            "Sertifikasi" if is_id else "Certifications",
-            key="cv_certifications"
-        )
-
-        projects = st.text_area(
-            "Proyek" if is_id else "Projects",
-            key="cv_projects"
-        )
+        summary = st.text_area(labels[0], key="cv_summary", height=100)
+        experience = st.text_area(labels[1], key="cv_experience", height=120)
+        education = st.text_area(labels[2], key="cv_education", height=100)
+        organization = st.text_area(labels[3], key="cv_organization", height=100)
+        skills = st.text_area(labels[4], key="cv_skills")
+        certifications = st.text_area(labels[5], key="cv_certifications")
+        projects = st.text_area(labels[6], key="cv_projects")
 
     sections = [
-        (labels["summary"], summary),
-        (labels["experience"], experience),
-        (labels["education"], education),
-        (labels["organization"], organization),
-        (labels["skills"], skills),
-        (labels["certifications"], certifications),
-        (labels["projects"], projects)
+        (labels[0], summary),
+        (labels[1], experience),
+        (labels[2], education),
+        (labels[3], organization),
+        (labels[4], skills),
+        (labels[5], certifications),
+        (labels[6], projects)
     ]
 
     contact = " | ".join(
         escape(x) for x in [email, phone, location, linkedin] if x.strip()
     )
 
-    # -------------------------------------------------
-    # TEMPLATE PREVIEW
-    # -------------------------------------------------
+    with p:
 
-    def make_preview():
+        st.subheader("CV Preview")
 
         content = ""
 
@@ -774,75 +674,43 @@ elif st.session_state.page == "builder":
                 """
 
         safe_name = escape(name) if name else "YOUR NAME"
-        safe_job = escape(job_title)
+        safe_job = escape(job)
 
         if template == "Classic Professional":
-
             header = f"""
-            <div style="padding-bottom:13px;border-bottom:2px solid {accent}">
+            <div style="border-bottom:2px solid {accent};padding-bottom:12px">
                 <h2 style="color:{accent}">{safe_name}</h2>
-                <div style="font-size:12px;font-weight:bold">{safe_job}</div>
-                <div class="contact">{contact}</div>
-            </div>
-            """
-
-            return f"""
-            <div class="cv-document">
-                {header}
-                {content}
+                <b>{safe_job}</b>
+                <div style="font-size:10px;color:#667085;margin-top:8px">{contact}</div>
             </div>
             """
 
         elif template == "Modern Minimalist":
-
             header = f"""
             <div style="border-left:5px solid {accent};padding-left:15px;margin-bottom:20px">
                 <h2 style="color:{accent};font-size:27px">{safe_name}</h2>
-                <div style="font-size:12px;color:#638DB8;font-weight:bold">{safe_job}</div>
-                <div class="contact">{contact}</div>
-            </div>
-            """
-
-            return f"""
-            <div class="cv-document">
-                {header}
-                {content}
+                <b style="color:{accent}">{safe_job}</b>
+                <div style="font-size:10px;color:#667085;margin-top:8px">{contact}</div>
             </div>
             """
 
         else:
-
             header = f"""
-            <div style="
-                background:#344054;
-                color:white;
-                padding:23px;
-                margin:-27px -27px 22px -27px;
-            ">
+            <div style="background:#344054;color:white;padding:23px;margin:-27px -27px 22px">
                 <h2 style="color:white">{safe_name}</h2>
-                <div style="font-size:12px;color:#DCEAF7">{safe_job}</div>
-                <div style="font-size:10px;color:#FFFFFF;margin-top:8px">{contact}</div>
+                <b style="color:#DCEAF7">{safe_job}</b>
+                <div style="font-size:10px;color:white;margin-top:8px">{contact}</div>
             </div>
             """
 
-            return f"""
-            <div class="cv-document">
-                {header}
-                {content}
-            </div>
-            """
+        st.html(f"""
+        <div class="cv-document">
+            {header}
+            {content}
+        </div>
+        """)
 
-    with preview_col:
-
-        st.subheader("CV Preview")
-
-        st.caption(f"Selected design: {template}")
-
-        st.html(make_preview())
-
-    # =================================================
-    # PDF GENERATOR
-    # =================================================
+    # PDF AND WORD EXPORT
 
     def create_pdf():
 
@@ -859,148 +727,70 @@ elif st.session_state.page == "builder":
 
         styles = getSampleStyleSheet()
 
-        accent_color = colors.HexColor(accent)
-
         name_style = ParagraphStyle(
-            "CVName",
+            "Name",
             parent=styles["Title"],
-            fontName="Helvetica-Bold",
             fontSize=22,
             leading=27,
-            textColor=accent_color,
-            alignment=0,
-            spaceAfter=5
-        )
-
-        job_style = ParagraphStyle(
-            "JobTitle",
-            parent=styles["Normal"],
-            fontSize=10,
-            leading=14,
-            textColor=colors.HexColor("#475467"),
-            spaceAfter=5
+            textColor=colors.HexColor(accent)
         )
 
         heading_style = ParagraphStyle(
-            "CVHeading",
+            "Heading",
             parent=styles["Heading2"],
-            fontName="Helvetica-Bold",
             fontSize=10,
-            leading=14,
-            textColor=accent_color,
+            textColor=colors.HexColor(accent),
             spaceBefore=14,
             spaceAfter=6
         )
 
         body_style = ParagraphStyle(
-            "CVBody",
+            "Body",
             parent=styles["BodyText"],
             fontSize=9,
             leading=14,
-            textColor=colors.HexColor("#344054"),
-            spaceAfter=4
+            textColor=colors.HexColor("#344054")
         )
 
         story = []
 
-        # CLASSIC HEADER
-        if template == "Classic Professional":
-
-            story.append(Paragraph(
-                escape(name or "YOUR NAME"),
-                name_style
-            ))
-
-            if job_title:
-                story.append(Paragraph(escape(job_title), job_style))
-
-            if contact:
-                story.append(Paragraph(contact, body_style))
-
-            story.append(Spacer(1, 8))
-
-            story.append(HRFlowable(
-                width="100%",
-                thickness=1.5,
-                color=accent_color
-            ))
-
-        # MODERN HEADER
-        elif template == "Modern Minimalist":
-
-            story.append(HRFlowable(
-                width="100%",
-                thickness=4,
-                color=accent_color
-            ))
-
-            story.append(Spacer(1, 12))
-
-            story.append(Paragraph(
-                escape(name or "YOUR NAME"),
-                name_style
-            ))
-
-            if job_title:
-                story.append(Paragraph(escape(job_title), job_style))
-
-            if contact:
-                story.append(Paragraph(contact, body_style))
-
-            story.append(Spacer(1, 8))
-
-        # EXECUTIVE HEADER
-        else:
-
+        if template == "Executive":
             story.append(Paragraph(
                 escape(name or "YOUR NAME"),
                 ParagraphStyle(
-                    "ExecutiveName",
+                    "Exec",
                     parent=name_style,
                     textColor=colors.HexColor("#344054"),
                     fontSize=24
                 )
             ))
+        else:
+            story.append(Paragraph(escape(name or "YOUR NAME"), name_style))
 
-            if job_title:
-                story.append(Paragraph(escape(job_title), job_style))
+        if job:
+            story.append(Paragraph(escape(job), body_style))
 
-            if contact:
-                story.append(Paragraph(contact, body_style))
+        if contact:
+            story.append(Paragraph(contact, body_style))
 
-            story.append(Spacer(1, 8))
+        story.append(Spacer(1, 10))
+        story.append(HRFlowable(
+            width="100%",
+            thickness=2 if template != "Modern Minimalist" else 4,
+            color=colors.HexColor(accent)
+        ))
 
-            story.append(HRFlowable(
-                width="100%",
-                thickness=2,
-                color=colors.HexColor("#344054")
-            ))
-
-        # CONTENT
         for label, value in sections:
-
             if value.strip():
-
+                story.append(Paragraph(escape(label), heading_style))
                 story.append(Paragraph(
-                    escape(label),
-                    heading_style
-                ))
-
-                safe_value = escape(value).replace("\n", "<br/>")
-
-                story.append(Paragraph(
-                    safe_value,
+                    escape(value).replace("\n", "<br/>"),
                     body_style
                 ))
 
         pdf.build(story)
         buffer.seek(0)
-
         return buffer.getvalue()
-
-    # =================================================
-    # WORD GENERATOR
-    # =================================================
 
     def create_word():
 
@@ -1016,93 +806,45 @@ elif st.session_state.page == "builder":
             int(accent[i:i+2], 16) for i in (1, 3, 5)
         )
 
-        # EXECUTIVE HEADER
-        if template == "Executive":
+        heading = doc.add_heading(name or "YOUR NAME", level=0)
 
-            table = doc.add_table(rows=1, cols=1)
-            cell = table.cell(0, 0)
+        for run in heading.runs:
+            run.font.color.rgb = RGBColor(*rgb)
+            run.font.size = Pt(22)
 
-            cell.text = name or "YOUR NAME"
-
-            for paragraph in cell.paragraphs:
-                for run in paragraph.runs:
-                    run.bold = True
-                    run.font.size = Pt(23)
-                    run.font.color.rgb = RGBColor(255, 255, 255)
-
-            # Dark header background
-            from docx.oxml import OxmlElement
-            from docx.oxml.ns import qn
-
-            shading = OxmlElement("w:shd")
-            shading.set(qn("w:fill"), "344054")
-            cell._tc.get_or_add_tcPr().append(shading)
-
-        else:
-
-            heading = doc.add_heading(
-                name or "YOUR NAME",
-                level=0
-            )
-
-            for run in heading.runs:
-                run.font.color.rgb = RGBColor(*rgb)
-                run.font.size = Pt(22)
-
-        if job_title:
-            doc.add_paragraph(job_title)
+        if job:
+            doc.add_paragraph(job)
 
         if contact:
             doc.add_paragraph(
-                " | ".join(
-                    x for x in [email, phone, location, linkedin] if x
-                )
+                " | ".join(x for x in [email, phone, location, linkedin] if x)
             )
 
-        if template == "Modern Minimalist":
-            doc.add_paragraph("─" * 55)
-
         for label, value in sections:
-
             if value.strip():
-
-                heading = doc.add_heading(label, level=2)
-
-                for run in heading.runs:
+                h = doc.add_heading(label, level=2)
+                for run in h.runs:
                     run.font.color.rgb = RGBColor(*rgb)
-                    run.font.size = Pt(11)
-
                 doc.add_paragraph(value)
 
         buffer = io.BytesIO()
         doc.save(buffer)
         buffer.seek(0)
-
         return buffer.getvalue()
 
-    # =================================================
-    # DOWNLOAD
-    # =================================================
-
     st.divider()
-
     st.subheader("Download Your CV")
 
     if not name.strip():
-
         st.info("Enter your full name before downloading your CV.")
-
     else:
-
-        pdf_data = create_pdf()
-        word_data = create_word()
 
         d1, d2 = st.columns(2)
 
         with d1:
             st.download_button(
                 "📄 Download PDF",
-                data=pdf_data,
+                data=create_pdf(),
                 file_name="BloomCV_Resume.pdf",
                 mime="application/pdf",
                 type="primary",
@@ -1112,12 +854,453 @@ elif st.session_state.page == "builder":
         with d2:
             st.download_button(
                 "📝 Download Word",
-                data=word_data,
+                data=create_word(),
                 file_name="BloomCV_Resume.docx",
                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 use_container_width=True
             )
 
+
+# =====================================================
+# ATS CHECKER
+# =====================================================
+
+elif st.session_state.page == "ats":
+
+    st.title("ATS Resume Checker")
     st.caption(
-        "Review your CV carefully before submitting job applications."
+        "Analyze your resume and discover how well it matches your target job."
     )
+
+    if st.button("← Back to Home"):
+        navigate("home")
+        st.rerun()
+
+    st.divider()
+
+    st.html("""
+    <div style="
+        background:#F2F7FC;
+        border:1px solid #DCEAF7;
+        border-radius:16px;
+        padding:22px;
+        margin-bottom:20px;
+    ">
+        <h3 style="color:#24476B;margin-top:0">
+            Make Your CV Application-Ready
+        </h3>
+        <p style="color:#667085;font-size:13px;line-height:1.8">
+            Upload your resume and add a job description to evaluate
+            your CV structure, completeness, and keyword relevance.
+        </p>
+    </div>
+    """)
+
+    uploaded_file = st.file_uploader(
+        "Upload your CV",
+        type=["pdf", "docx"],
+        help="Supported formats: PDF and DOCX."
+    )
+
+    job_description = st.text_area(
+        "Target Job Description",
+        height=180,
+        placeholder="Paste the job description here..."
+    )
+
+    st.caption(
+        "For a more relevant keyword analysis, include the complete job description."
+    )
+
+    STOPWORDS = set("""
+    the and for with from that this are was were you your our their they
+    have has had will can may must should into about through across
+    pekerjaan dan yang untuk dengan dari pada adalah dalam serta atau
+    akan dapat memiliki menjadi terhadap sebagai oleh ini itu saya kami
+    mereka kandidat posisi perusahaan pengalaman kemampuan
+    """.split())
+
+    def extract_text(file):
+
+        if file.name.lower().endswith(".pdf"):
+
+            reader = PdfReader(file)
+
+            text = []
+
+            for page in reader.pages:
+                text.append(page.extract_text() or "")
+
+            return "\n".join(text)
+
+        if file.name.lower().endswith(".docx"):
+
+            doc = Document(file)
+
+            paragraphs = [
+                p.text for p in doc.paragraphs if p.text.strip()
+            ]
+
+            for table in doc.tables:
+                for row in table.rows:
+                    paragraphs.append(
+                        " ".join(cell.text for cell in row.cells)
+                    )
+
+            return "\n".join(paragraphs)
+
+        return ""
+
+    def get_keywords(text):
+
+        words = re.findall(
+            r"[A-Za-z][A-Za-z0-9+#.-]{1,}",
+            text.lower()
+        )
+
+        keywords = [
+            word for word in words
+            if word not in STOPWORDS and len(word) > 2
+        ]
+
+        return Counter(keywords)
+
+    def find_sections(text):
+
+        lower = text.lower()
+
+        section_patterns = {
+            "Professional Summary": [
+                "summary", "profile", "objective",
+                "about me", "ringkasan", "profil"
+            ],
+            "Work Experience": [
+                "experience", "employment", "work history",
+                "pengalaman kerja"
+            ],
+            "Education": [
+                "education", "academic", "pendidikan"
+            ],
+            "Skills": [
+                "skills", "competencies", "expertise",
+                "keahlian", "keterampilan"
+            ],
+            "Certifications": [
+                "certification", "certifications",
+                "sertifikasi", "licenses"
+            ],
+            "Projects": [
+                "projects", "project experience", "proyek"
+            ]
+        }
+
+        found = {}
+
+        for section, keywords in section_patterns.items():
+            found[section] = any(
+                keyword in lower for keyword in keywords
+            )
+
+        return found
+
+    if st.button(
+        "Analyze My CV →",
+        type="primary",
+        use_container_width=True
+    ):
+
+        if uploaded_file is None:
+
+            st.error("Please upload your CV first.")
+
+        else:
+
+            try:
+
+                cv_text = extract_text(uploaded_file)
+
+                if not cv_text.strip():
+                    st.error(
+                        "No readable text was found. If your PDF is scanned "
+                        "or image-based, please upload a text-based PDF or DOCX."
+                    )
+                    st.stop()
+
+                word_count = len(cv_text.split())
+                sections_found = find_sections(cv_text)
+
+                # Contact checks
+                has_email = bool(re.search(
+                    r"[\w.+-]+@[\w-]+\.[\w.-]+",
+                    cv_text
+                ))
+
+                has_phone = bool(re.search(
+                    r"(\+?\d[\d\s().-]{7,}\d)",
+                    cv_text
+                ))
+
+                # Structure score: maximum 40
+                section_score = (
+                    sum(sections_found.values()) / len(sections_found)
+                ) * 40
+
+                # Contact score: maximum 10
+                contact_score = (
+                    int(has_email) * 5 +
+                    int(has_phone) * 5
+                )
+
+                # Length score: maximum 10
+                if 200 <= word_count <= 900:
+                    length_score = 10
+                elif 100 <= word_count < 200 or 901 <= word_count <= 1200:
+                    length_score = 7
+                else:
+                    length_score = 3
+
+                # Keyword score: maximum 40
+                matched = []
+                missing = []
+
+                if job_description.strip():
+
+                    job_keywords = get_keywords(job_description)
+                    cv_keywords = get_keywords(cv_text)
+
+                    # Focus on distinct job-description terms
+                    target_words = set(job_keywords.keys())
+
+                    for word in sorted(target_words):
+                        if word in cv_keywords:
+                            matched.append(word)
+                        else:
+                            missing.append(word)
+
+                    if target_words:
+                        keyword_score = (
+                            len(matched) / len(target_words)
+                        ) * 40
+                    else:
+                        keyword_score = 0
+
+                else:
+                    keyword_score = 0
+
+                # Total score
+                if job_description.strip():
+                    total_score = round(
+                        section_score +
+                        contact_score +
+                        length_score +
+                        keyword_score
+                    )
+                else:
+                    # Without job description, score structure only
+                    total_score = round(
+                        (
+                            section_score +
+                            contact_score +
+                            length_score
+                        ) / 60 * 100
+                    )
+
+                total_score = max(0, min(100, total_score))
+
+                st.session_state.ats_result = {
+                    "score": total_score,
+                    "sections": sections_found,
+                    "email": has_email,
+                    "phone": has_phone,
+                    "word_count": word_count,
+                    "matched": matched,
+                    "missing": missing,
+                    "has_job": bool(job_description.strip())
+                }
+
+            except Exception as error:
+                st.error(f"Unable to analyze this file: {error}")
+
+    # -------------------------------------------------
+    # RESULTS
+    # -------------------------------------------------
+
+    if "ats_result" in st.session_state:
+
+        result = st.session_state.ats_result
+
+        st.divider()
+        st.subheader("Your ATS Analysis Results")
+
+        score_col, detail_col = st.columns([1, 2])
+
+        with score_col:
+
+            st.metric(
+                "ATS Readiness Score",
+                f"{result['score']}/100"
+            )
+
+            st.progress(result["score"] / 100)
+
+            if result["score"] >= 80:
+                st.success("Strong initial result")
+            elif result["score"] >= 60:
+                st.warning("Needs some improvement")
+            else:
+                st.error("Needs significant improvement")
+
+        with detail_col:
+
+            st.markdown("**CV Overview**")
+
+            st.write(f"Word count: {result['word_count']}")
+            st.write(
+                "Email detected: " +
+                ("Yes" if result["email"] else "No")
+            )
+            st.write(
+                "Phone detected: " +
+                ("Yes" if result["phone"] else "No")
+            )
+
+            if not result["has_job"]:
+                st.info(
+                    "Add a job description to calculate keyword relevance. "
+                    "The current score only evaluates basic CV readiness."
+                )
+
+        st.divider()
+
+        st.subheader("CV Structure Checklist")
+
+        for section, found in result["sections"].items():
+
+            if found:
+                st.success(f"✓ {section} detected")
+            else:
+                st.warning(f"Missing: {section}")
+
+        st.divider()
+
+        st.subheader("Contact Information")
+
+        if result["email"]:
+            st.success("Email address detected.")
+        else:
+            st.warning("Add a professional email address.")
+
+        if result["phone"]:
+            st.success("Phone number detected.")
+        else:
+            st.warning("Add a contact phone number.")
+
+        # Keyword matching
+        if result["has_job"]:
+
+            st.divider()
+            st.subheader("Job Description Keyword Analysis")
+
+            a, b = st.columns(2)
+
+            with a:
+                st.markdown("**Matched Keywords**")
+
+                if result["matched"]:
+                    st.success(
+                        ", ".join(result["matched"][:40])
+                    )
+                else:
+                    st.info("No matching keywords detected.")
+
+            with b:
+                st.markdown("**Potential Missing Keywords**")
+
+                if result["missing"]:
+                    st.warning(
+                        ", ".join(result["missing"][:40])
+                    )
+                else:
+                    st.success("No missing keywords detected.")
+
+        # Recommendations
+        st.divider()
+        st.subheader("Recommendations")
+
+        recommendations = []
+
+        if not result["sections"]["Professional Summary"]:
+            recommendations.append(
+                "Add a professional summary that describes your background and career direction."
+            )
+
+        if not result["sections"]["Work Experience"]:
+            recommendations.append(
+                "Include relevant work or internship experience."
+            )
+
+        if not result["sections"]["Education"]:
+            recommendations.append(
+                "Add your education history."
+            )
+
+        if not result["sections"]["Skills"]:
+            recommendations.append(
+                "Include technical and soft skills relevant to your target role."
+            )
+
+        if not result["sections"]["Certifications"]:
+            recommendations.append(
+                "Add relevant certifications if you have them."
+            )
+
+        if not result["email"]:
+            recommendations.append(
+                "Add a valid email address."
+            )
+
+        if not result["phone"]:
+            recommendations.append(
+                "Add a contact phone number."
+            )
+
+        if result["word_count"] < 200:
+            recommendations.append(
+                "Your CV may be too short. Add relevant accomplishments and details."
+            )
+
+        if result["word_count"] > 900:
+            recommendations.append(
+                "Consider shortening your CV and prioritizing relevant information."
+            )
+
+        if result["has_job"] and result["missing"]:
+            recommendations.append(
+                "Review the missing keywords and include relevant ones naturally "
+                "where they accurately describe your experience."
+            )
+
+        if recommendations:
+
+            for i, recommendation in enumerate(recommendations, 1):
+                st.write(f"{i}. {recommendation}")
+
+        else:
+            st.success(
+                "Your CV meets the basic checks. Continue tailoring it "
+                "to each position you apply for."
+            )
+
+        st.caption(
+            "This is a rule-based screening aid, not an official ATS score "
+            "or a guarantee of passing an employer's recruitment system."
+        )
+
+        if st.button("Clear Analysis"):
+            del st.session_state.ats_result
+            st.rerun()
+
+
+# =====================================================
+# END OF BLOOMCV
+# =====================================================
