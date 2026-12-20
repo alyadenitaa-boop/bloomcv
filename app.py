@@ -1,4 +1,3 @@
-
 import streamlit as st
 import sqlite3
 import json
@@ -184,7 +183,9 @@ DEFAULTS = {
     "ai_result": "",
     "ai_result_target": None,
     "assistant_result": "",
-    "assistant_generation": 0
+    "assistant_generation": 0,
+    "assistant_apply_target": "summary",
+    "assistant_apply_mode": "Add as a new entry"
 }
 
 for key, value in DEFAULTS.items():
@@ -293,7 +294,6 @@ def generate_ai_content(task, prompt, language="English"):
 
     client = get_ai_client()
 
-    # Primary and backup models
     models = [
         "gemini-3.5-flash-lite",
         "gemini-3.8-flash"
@@ -322,10 +322,7 @@ STRICT RULES:
     errors = []
 
     for model in models:
-
-        # Retry each model up to two times for temporary failures.
         for attempt in range(2):
-
             try:
                 response = client.models.generate_content(
                     model=model,
@@ -348,25 +345,19 @@ USER INFORMATION:
                 if result and result.strip():
                     return result.strip()
 
-                errors.append(
-                    f"{model}: empty response"
-                )
+                errors.append(f"{model}: empty response")
                 break
 
             except Exception as e:
-
                 errors.append(f"{model}: {str(e)}")
 
                 if is_temporary_error(e) and attempt == 0:
                     time.sleep(2)
                     continue
 
-                # Try the backup model for temporary failures.
                 if is_temporary_error(e):
                     break
 
-                # Do not repeatedly retry invalid key,
-                # permission, or other configuration errors.
                 raise RuntimeError(
                     f"Gemini API error ({model}): {str(e)}"
                 ) from e
@@ -379,7 +370,86 @@ USER INFORMATION:
 
 
 # =========================================================
-# 5. CSS AND BRANDING
+# 5. AI ASSISTANT INTEGRATION
+# =========================================================
+
+def apply_assistant_result(target, content, mode):
+    content = safe_text(content)
+
+    if not content:
+        return False
+
+    if not st.session_state.builder_initialized:
+        initialize_builder()
+
+    draft = st.session_state.builder_draft
+
+    if target == "summary":
+        draft["summary"] = content
+
+    elif target == "experience":
+        entries = draft["experience"]
+
+        if mode == "Replace the latest matching entry":
+            if entries:
+                entries[-1]["description"] = content
+            else:
+                entries.append({"description": content})
+        else:
+            entries.append({
+                "position": "",
+                "company": "",
+                "location": "",
+                "period": "",
+                "description": content
+            })
+
+    elif target == "organization":
+        entries = draft["organization"]
+
+        if mode == "Replace the latest matching entry":
+            if entries:
+                entries[-1]["description"] = content
+            else:
+                entries.append({"description": content})
+        else:
+            entries.append({
+                "organization": "",
+                "position": "",
+                "period": "",
+                "description": content
+            })
+
+    elif target == "projects":
+        entries = draft["projects"]
+
+        if mode == "Replace the latest matching entry":
+            if entries:
+                entries[-1]["description"] = content
+            else:
+                entries.append({"description": content})
+        else:
+            entries.append({
+                "name": "",
+                "role": "",
+                "period": "",
+                "description": content,
+                "link": ""
+            })
+
+    st.session_state.builder_draft = draft
+    st.session_state.builder_token += 1
+    st.session_state.ai_result = ""
+    st.session_state.ai_result_target = None
+    st.session_state.assistant_result = ""
+    st.session_state.builder_initialized = True
+    st.session_state.cv_data = {}
+
+    return True
+
+
+# =========================================================
+# 6. CSS AND BRANDING
 # =========================================================
 
 st.markdown("""
@@ -564,7 +634,7 @@ div[data-testid="stMetric"] {
 
 
 # =========================================================
-# 6. HEADER AND NAVIGATION
+# 7. HEADER AND NAVIGATION
 # =========================================================
 
 st.markdown("""
@@ -601,7 +671,7 @@ st.divider()
 
 
 # =========================================================
-# 7. PDF EXPORT
+# 8. PDF EXPORT
 # =========================================================
 
 def create_cv_pdf(data, template):
@@ -680,7 +750,8 @@ def create_cv_pdf(data, template):
         story.append(Paragraph(name, executive_style))
         story.append(Paragraph(contact, small_style))
         story.append(HRFlowable(
-            width="100%", thickness=3,
+            width="100%",
+            thickness=3,
             color=colors.HexColor(NAVY)
         ))
     else:
@@ -755,7 +826,7 @@ def create_cv_pdf(data, template):
 
 
 # =========================================================
-# 8. WORD EXPORT
+# 9. WORD EXPORT
 # =========================================================
 
 def create_cv_docx(data):
@@ -843,7 +914,7 @@ def create_cv_docx(data):
 
 
 # =========================================================
-# 9. CV PREVIEW
+# 10. CV PREVIEW
 # =========================================================
 
 def render_cv_preview(data, template):
@@ -919,7 +990,7 @@ def render_cv_preview(data, template):
 
 
 # =========================================================
-# 10. BUILDER STATE AND AI RESULT
+# 11. BUILDER STATE AND AI RESULT
 # =========================================================
 
 def reset_builder(data=None, editing_id=None, title=""):
@@ -987,17 +1058,16 @@ def render_ai_result():
     )
 
     if st.button("Use This Content", type="primary"):
-
         if target:
             section, index = target
 
             if section == "summary":
                 st.session_state.builder_draft["summary"] = edited
 
-            elif section == "experience":
-                entries = st.session_state.builder_draft["experience"]
+            elif section in SECTIONS:
+                entries = st.session_state.builder_draft[section]
 
-                if index < len(entries):
+                if index is not None and index < len(entries):
                     entries[index]["description"] = edited
 
         st.session_state.ai_result = ""
@@ -1015,7 +1085,6 @@ def render_entry_section(key):
     st.subheader(config["title"])
 
     for index, item in enumerate(entries):
-
         with st.container(border=True):
             st.markdown(f"**{config['title']} {index + 1}**")
 
@@ -1036,13 +1105,11 @@ def render_entry_section(key):
                         key=widget_key
                     )
 
-            if key == "experience":
-
+            if key in ["experience", "organization", "projects"]:
                 if st.button(
-                    "✨ Improve this experience with AI",
-                    key=f"ai_experience_{token}_{index}"
+                    "✨ Improve this content with AI",
+                    key=f"ai_entry_{token}_{key}_{index}"
                 ):
-
                     source = "\n".join(
                         f"{label}: {safe_text(item.get(field))}"
                         for field, label in config["fields"]
@@ -1052,16 +1119,14 @@ def render_entry_section(key):
                     try:
                         with st.spinner("BloomCV AI is improving your content..."):
                             result = generate_ai_content(
-                                "Rewrite this work experience into concise, "
+                                f"Rewrite this {config['title']} into concise, "
                                 "professional CV bullet points. Preserve all facts.",
                                 source,
                                 draft["language"]
                             )
 
                         st.session_state.ai_result = result
-                        st.session_state.ai_result_target = (
-                            "experience", index
-                        )
+                        st.session_state.ai_result_target = (key, index)
 
                     except Exception as e:
                         st.error(f"AI error: {e}")
@@ -1082,7 +1147,7 @@ def render_entry_section(key):
 
 
 # =========================================================
-# 11. HOME PAGE
+# 12. HOME PAGE
 # =========================================================
 
 if st.session_state.page == "home":
@@ -1162,7 +1227,7 @@ if st.session_state.page == "home":
 
 
 # =========================================================
-# 12. FEATURES PAGE
+# 13. FEATURES PAGE
 # =========================================================
 
 elif st.session_state.page == "features":
@@ -1192,7 +1257,7 @@ elif st.session_state.page == "features":
 
 
 # =========================================================
-# 13. CREATE / EDIT CV
+# 14. CREATE / EDIT CV
 # =========================================================
 
 elif st.session_state.page == "builder":
@@ -1252,7 +1317,6 @@ elif st.session_state.page == "builder":
     )
 
     if st.button("✨ Generate Professional Summary with AI"):
-
         source = f"""
 Name: {draft['name']}
 Education: {json.dumps(draft['education'], ensure_ascii=False)}
@@ -1425,7 +1489,7 @@ Current summary: {draft['summary']}
 
 
 # =========================================================
-# 14. AI ASSISTANT PAGE
+# 15. AI ASSISTANT PAGE
 # =========================================================
 
 elif st.session_state.page == "assistant":
@@ -1434,7 +1498,7 @@ elif st.session_state.page == "assistant":
 
     st.write(
         "Your personal CV writing companion. "
-        "Create, improve, and polish your professional content."
+        "Create, improve, and apply professional content directly to your CV."
     )
 
     st.markdown("""
@@ -1465,12 +1529,14 @@ elif st.session_state.page == "assistant":
         key="assistant_language"
     )
 
+    prompt = ""
+
     if task == "Professional Summary":
 
-        background = st.text_area("Educational Background")
-        experience = st.text_area("Work / Organization Experience")
-        skills = st.text_area("Skills and Strengths")
-        objective = st.text_area("Career Objective (Optional)")
+        background = st.text_area("Educational Background", key="assistant_education")
+        experience = st.text_area("Work / Organization Experience", key="assistant_experience")
+        skills = st.text_area("Skills and Strengths", key="assistant_skills")
+        objective = st.text_area("Career Objective (Optional)", key="assistant_objective")
 
         prompt = f"""
 Education: {background}
@@ -1481,11 +1547,12 @@ Career Objective: {objective}
 
     elif task == "Work Experience":
 
-        position = st.text_input("Job Title")
-        company = st.text_input("Company Name")
+        position = st.text_input("Job Title", key="assistant_position")
+        company = st.text_input("Company Name", key="assistant_company")
         responsibilities = st.text_area(
             "Responsibilities and Achievements",
-            height=160
+            height=160,
+            key="assistant_responsibilities"
         )
 
         prompt = f"""
@@ -1496,11 +1563,12 @@ Responsibilities: {responsibilities}
 
     elif task == "Organization Experience":
 
-        organization = st.text_input("Organization Name")
-        role = st.text_input("Your Position")
+        organization = st.text_input("Organization Name", key="assistant_organization")
+        role = st.text_input("Your Position", key="assistant_role")
         responsibilities = st.text_area(
             "Activities and Responsibilities",
-            height=160
+            height=160,
+            key="assistant_org_responsibilities"
         )
 
         prompt = f"""
@@ -1511,11 +1579,12 @@ Responsibilities: {responsibilities}
 
     elif task == "Project Description":
 
-        project = st.text_input("Project Name")
-        role = st.text_input("Your Role")
+        project = st.text_input("Project Name", key="assistant_project")
+        role = st.text_input("Your Role", key="assistant_project_role")
         description = st.text_area(
             "Project Description and Results",
-            height=160
+            height=160,
+            key="assistant_project_description"
         )
 
         prompt = f"""
@@ -1529,7 +1598,8 @@ Description: {description}
         prompt = st.text_area(
             "Your Existing CV Content",
             height=200,
-            placeholder="Paste your existing writing here..."
+            placeholder="Paste your existing writing here...",
+            key="assistant_existing_content"
         )
 
     if st.button(
@@ -1576,6 +1646,60 @@ Description: {description}
             use_container_width=True
         )
 
+        st.divider()
+        st.subheader("Apply to My CV")
+
+        st.write(
+            "Choose the CV section where you want to place this generated content."
+        )
+
+        target_options = {
+            "Professional Summary": "summary",
+            "Work Experience": "experience",
+            "Organization Experience": "organization",
+            "Project Description": "projects"
+        }
+
+        default_target = target_options.get(task, "summary")
+        target_labels = list(target_options.keys())
+
+        target_index = target_labels.index(
+            next(
+                (label for label, value in target_options.items()
+                 if value == default_target),
+                "Professional Summary"
+            )
+        )
+
+        selected_target_label = st.selectbox(
+            "CV section",
+            target_labels,
+            index=target_index,
+            key=f"assistant_apply_section_{st.session_state.assistant_generation}"
+        )
+
+        selected_target = target_options[selected_target_label]
+
+        mode = st.radio(
+            "How should the content be applied?",
+            [
+                "Add as a new entry",
+                "Replace the latest matching entry"
+            ],
+            key=f"assistant_apply_mode_{st.session_state.assistant_generation}"
+        )
+
+        if st.button(
+            "Apply to My CV →",
+            type="primary",
+            use_container_width=True
+        ):
+
+            if apply_assistant_result(selected_target, edited, mode):
+                navigate("builder")
+                st.success("Content applied to your CV!")
+                st.rerun()
+
         st.caption(
             "Review all AI-generated content and verify that "
             "it accurately reflects your real experience."
@@ -1583,7 +1707,7 @@ Description: {description}
 
 
 # =========================================================
-# 15. ATS CHECKER
+# 16. ATS CHECKER
 # =========================================================
 
 elif st.session_state.page == "ats":
@@ -1755,7 +1879,7 @@ elif st.session_state.page == "ats":
 
 
 # =========================================================
-# 16. JOB MATCHER
+# 17. JOB MATCHER
 # =========================================================
 
 elif st.session_state.page == "matcher":
@@ -1961,7 +2085,7 @@ elif st.session_state.page == "matcher":
 
 
 # =========================================================
-# 17. MY CV
+# 18. MY CV
 # =========================================================
 
 elif st.session_state.page == "mycv":
@@ -2116,7 +2240,7 @@ elif st.session_state.page == "mycv":
 
 
 # =========================================================
-# 18. FOOTER
+# 19. FOOTER
 # =========================================================
 
 st.markdown("""
