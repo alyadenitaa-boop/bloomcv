@@ -9,10 +9,18 @@ from html import escape
 
 from pypdf import PdfReader
 from docx import Document
+from docx.shared import Inches, Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, HRFlowable
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer,
+    HRFlowable, Table, TableStyle, KeepTogether
+)
 from reportlab.lib.units import cm
 
 
@@ -36,6 +44,12 @@ POWDER = "#DCEAF7"
 ICE = "#F2F7FC"
 TEXT = "#263B50"
 MUTED = "#718096"
+
+TEMPLATES = [
+    "Classic Professional",
+    "Modern Minimalist",
+    "Executive"
+]
 
 ENTRY_SECTIONS = {
     "experience": {
@@ -176,7 +190,11 @@ defaults = {
     "selected_cv": None,
     "editing_cv_id": None,
     "editing_title": "",
-    "confirm_delete": None
+    "confirm_delete": None,
+    "builder_token": 0,
+    "builder_initialized": False,
+    "builder_draft": {},
+    "builder_template": "Classic Professional"
 }
 
 for key, value in defaults.items():
@@ -188,8 +206,118 @@ def navigate(page):
     st.session_state.page = page
 
 
+def reset_builder(data=None, editing_id=None, title=""):
+    data = normalize_cv_data(data or {})
+
+    st.session_state.cv_data = data
+    st.session_state.editing_cv_id = editing_id
+    st.session_state.editing_title = title
+    st.session_state.builder_token += 1
+    st.session_state.builder_initialized = False
+    st.session_state.builder_draft = {}
+    st.session_state.builder_template = data.get(
+        "template", "Classic Professional"
+    )
+
+
 # =========================================================
-# 4. CSS
+# 4. DATA HELPERS
+# =========================================================
+
+def safe_text(value):
+    return str(value).strip() if value else ""
+
+
+def normalize_entries(data, key):
+    value = data.get(key, [])
+
+    if isinstance(value, list):
+        return [
+            item for item in value
+            if isinstance(item, dict)
+        ]
+
+    if isinstance(value, str) and value.strip():
+        return [{"description": value.strip()}]
+
+    return []
+
+
+def normalize_cv_data(data):
+    result = dict(data or {})
+
+    for key in ENTRY_SECTIONS:
+        result[key] = normalize_entries(result, key)
+
+    return result
+
+
+def display_entry(item, section_key):
+    field_order = {
+        "experience": [
+            "position", "company", "location",
+            "period", "description"
+        ],
+        "education": [
+            "degree", "institution", "location",
+            "period", "gpa", "description"
+        ],
+        "organization": [
+            "position", "organization",
+            "period", "description"
+        ],
+        "certifications": [
+            "name", "issuer", "date", "description"
+        ],
+        "projects": [
+            "name", "role", "period",
+            "description", "link"
+        ]
+    }
+
+    return [
+        safe_text(item.get(field))
+        for field in field_order[section_key]
+        if safe_text(item.get(field))
+    ]
+
+
+def extract_uploaded_text(uploaded_file):
+    if uploaded_file is None:
+        return ""
+
+    try:
+        if uploaded_file.name.lower().endswith(".pdf"):
+            reader = PdfReader(uploaded_file)
+            return "\n".join(
+                page.extract_text() or ""
+                for page in reader.pages
+            )
+
+        if uploaded_file.name.lower().endswith(".docx"):
+            doc = Document(uploaded_file)
+            paragraphs = [p.text for p in doc.paragraphs]
+
+            for table in doc.tables:
+                for row in table.rows:
+                    paragraphs.extend(
+                        cell.text for cell in row.cells
+                    )
+
+            return "\n".join(paragraphs)
+
+    except Exception:
+        return ""
+
+    return ""
+
+
+def clean_widget_key(key):
+    return re.sub(r"[^a-zA-Z0-9_]", "_", str(key))
+
+
+# =========================================================
+# 5. CSS
 # =========================================================
 
 st.markdown("""
@@ -382,7 +510,7 @@ div[data-testid="stMetric"] {
 
 
 # =========================================================
-# 5. HEADER AND NAVIGATION
+# 6. HEADER AND NAVIGATION
 # =========================================================
 
 st.markdown("""
@@ -418,113 +546,7 @@ st.divider()
 
 
 # =========================================================
-# 6. DATA HELPERS
-# =========================================================
-
-def safe_text(value):
-    return str(value).strip() if value else ""
-
-
-def normalize_entries(data, key):
-    """
-    Mendukung data baru berbentuk list dan data lama berbentuk teks.
-    """
-    value = data.get(key, [])
-
-    if isinstance(value, list):
-        return [
-            item for item in value
-            if isinstance(item, dict)
-        ]
-
-    if isinstance(value, str) and value.strip():
-        return [{"description": value.strip()}]
-
-    return []
-
-
-def normalize_cv_data(data):
-    result = dict(data)
-
-    for key in ENTRY_SECTIONS:
-        result[key] = normalize_entries(data, key)
-
-    return result
-
-
-def extract_uploaded_text(uploaded_file):
-    if uploaded_file is None:
-        return ""
-
-    try:
-        if uploaded_file.name.lower().endswith(".pdf"):
-            reader = PdfReader(uploaded_file)
-            return "\n".join(
-                page.extract_text() or "" for page in reader.pages
-            )
-
-        if uploaded_file.name.lower().endswith(".docx"):
-            doc = Document(uploaded_file)
-            return "\n".join(p.text for p in doc.paragraphs)
-
-    except Exception:
-        return ""
-
-    return ""
-
-
-def display_entry(item, section_key):
-    parts = []
-
-    if section_key == "experience":
-        parts = [
-            item.get("position", ""),
-            item.get("company", ""),
-            item.get("location", ""),
-            item.get("period", ""),
-            item.get("description", "")
-        ]
-
-    elif section_key == "education":
-        parts = [
-            item.get("degree", ""),
-            item.get("institution", ""),
-            item.get("location", ""),
-            item.get("period", ""),
-            item.get("gpa", ""),
-            item.get("description", "")
-        ]
-
-    elif section_key == "organization":
-        parts = [
-            item.get("position", ""),
-            item.get("organization", ""),
-            item.get("period", ""),
-            item.get("description", "")
-        ]
-
-    elif section_key == "certifications":
-        parts = [
-            item.get("name", ""),
-            item.get("issuer", ""),
-            item.get("date", ""),
-            item.get("description", "")
-        ]
-
-    elif section_key == "projects":
-        parts = [
-            item.get("name", ""),
-            item.get("role", ""),
-            item.get("period", ""),
-            item.get("description", ""),
-            item.get("link", "")
-        ]
-
-    return [safe_text(part) for part in parts if safe_text(part)]
-
-
-# =========================================================
-# 7. PDF AND WORD EXPORT
+# 7. PDF EXPORT - THREE DISTINCT TEMPLATES
 # =========================================================
 
 def create_cv_pdf(data, template="Classic Professional"):
@@ -534,45 +556,64 @@ def create_cv_pdf(data, template="Classic Professional"):
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=1.8 * cm,
-        leftMargin=1.8 * cm,
-        topMargin=1.7 * cm,
-        bottomMargin=1.7 * cm
+        rightMargin=1.7 * cm,
+        leftMargin=1.7 * cm,
+        topMargin=1.5 * cm,
+        bottomMargin=1.5 * cm
     )
+
+    navy = colors.HexColor(NAVY)
+    dusty = colors.HexColor(DUSTY)
+    soft = colors.HexColor(SOFT)
+    light = colors.HexColor(ICE)
+    dark = colors.HexColor(TEXT)
+    grey = colors.HexColor(MUTED)
 
     styles = getSampleStyleSheet()
 
     name_style = ParagraphStyle(
-        "BloomName",
+        "CVName",
         parent=styles["Title"],
+        fontName="Helvetica-Bold",
         fontSize=22,
         leading=27,
-        textColor=colors.HexColor(NAVY),
+        textColor=navy,
         alignment=0,
         spaceAfter=5
     )
 
     heading_style = ParagraphStyle(
-        "BloomHeading",
+        "CVHeading",
         parent=styles["Heading2"],
-        fontSize=11,
+        fontName="Helvetica-Bold",
+        fontSize=10,
         leading=14,
-        textColor=colors.HexColor(DUSTY),
+        textColor=dusty if template == "Modern Minimalist" else navy,
         spaceBefore=12,
         spaceAfter=5
     )
 
     body_style = ParagraphStyle(
-        "BloomBody",
+        "CVBody",
         parent=styles["BodyText"],
-        fontSize=9,
-        leading=13,
-        textColor=colors.HexColor(TEXT)
+        fontName="Helvetica",
+        fontSize=8.7,
+        leading=12,
+        textColor=dark,
+        spaceAfter=3
     )
 
-    item_title_style = ParagraphStyle(
-        "BloomItemTitle",
+    small_style = ParagraphStyle(
+        "CVSmall",
         parent=body_style,
+        fontSize=8,
+        textColor=grey
+    )
+
+    item_style = ParagraphStyle(
+        "CVItem",
+        parent=body_style,
+        fontName="Helvetica-Bold",
         fontSize=9.5,
         leading=13,
         spaceBefore=4
@@ -580,28 +621,69 @@ def create_cv_pdf(data, template="Classic Professional"):
 
     story = []
 
-    story.append(Paragraph(
-        escape(safe_text(data.get("name", "Your Name"))),
-        name_style
-    ))
+    name = escape(safe_text(data.get("name", "Your Name")))
 
-    if template == "Executive":
-        story.append(HRFlowable(
-            width="100%",
-            thickness=3,
-            color=colors.HexColor(NAVY)
-        ))
-
-    contact = " | ".join([
+    contact = escape(" | ".join([
         safe_text(data.get("email")),
         safe_text(data.get("phone")),
         safe_text(data.get("location")),
         safe_text(data.get("linkedin"))
-    ])
+    ]))
 
-    story.append(Paragraph(escape(contact), body_style))
-    story.append(Spacer(1, 10))
+    # EXECUTIVE HEADER
+    if template == "Executive":
+        header_name_style = ParagraphStyle(
+            "ExecutiveHeaderName",
+            parent=name_style,
+            textColor=colors.white,
+            fontSize=23
+        )
 
+        header_contact_style = ParagraphStyle(
+            "ExecutiveContact",
+            parent=small_style,
+            textColor=colors.HexColor("#DCEAF7")
+        )
+
+        header = Table(
+            [[Paragraph(name, header_name_style)],
+             [Paragraph(contact, header_contact_style)]],
+            colWidths=[17.1 * cm]
+        )
+
+        header.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), navy),
+            ("LEFTPADDING", (0, 0), (-1, -1), 14),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 14),
+            ("TOPPADDING", (0, 0), (-1, 0), 15),
+            ("BOTTOMPADDING", (0, -1), (-1, -1), 13)
+        ]))
+
+        story.extend([header, Spacer(1, 12)])
+
+    # MODERN HEADER
+    elif template == "Modern Minimalist":
+        story.append(Paragraph(name, name_style))
+        story.append(Paragraph(contact, small_style))
+        story.append(Spacer(1, 7))
+        story.append(HRFlowable(
+            width="100%",
+            thickness=1,
+            color=soft
+        ))
+
+    # CLASSIC HEADER
+    else:
+        story.append(Paragraph(name, name_style))
+        story.append(Paragraph(contact, small_style))
+        story.append(Spacer(1, 7))
+        story.append(HRFlowable(
+            width="100%",
+            thickness=2,
+            color=navy
+        ))
+
+    # SUMMARY
     if safe_text(data.get("summary")):
         story.append(Paragraph("PROFESSIONAL SUMMARY", heading_style))
         story.append(Paragraph(
@@ -609,6 +691,7 @@ def create_cv_pdf(data, template="Classic Professional"):
             body_style
         ))
 
+    # REPEATED SECTIONS
     for key, config in ENTRY_SECTIONS.items():
         entries = normalize_entries(data, key)
 
@@ -620,11 +703,12 @@ def create_cv_pdf(data, template="Classic Professional"):
             heading_style
         ))
 
-        story.append(HRFlowable(
-            width="100%",
-            thickness=0.5,
-            color=colors.HexColor(SOFT)
-        ))
+        if template == "Classic Professional":
+            story.append(HRFlowable(
+                width="100%",
+                thickness=0.5,
+                color=soft
+            ))
 
         for item in entries:
             lines = display_entry(item, key)
@@ -632,23 +716,54 @@ def create_cv_pdf(data, template="Classic Professional"):
             if not lines:
                 continue
 
-            story.append(Paragraph(
-                f"<b>{escape(lines[0])}</b>",
-                item_title_style
-            ))
+            content = [
+                Paragraph(
+                    f"<b>{escape(lines[0])}</b>",
+                    item_style
+                )
+            ]
 
             for line in lines[1:]:
-                story.append(Paragraph(
+                content.append(Paragraph(
                     escape(line).replace("\n", "<br/>"),
                     body_style
                 ))
 
-            story.append(Spacer(1, 5))
+            content.append(Spacer(1, 5))
 
+            if template == "Executive":
+                block = Table(
+                    [[content]],
+                    colWidths=[16.8 * cm]
+                )
+
+                block.setStyle(TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, -1), light),
+                    ("BOX", (0, 0), (-1, -1), 0.4, soft),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 9),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5)
+                ]))
+
+                story.append(KeepTogether([block]))
+            else:
+                story.extend(content)
+
+    # SKILLS
     if safe_text(data.get("skills")):
         story.append(Paragraph("SKILLS", heading_style))
+
+        skills = [
+            skill.strip()
+            for skill in re.split(r"[,;\n]", data["skills"])
+            if skill.strip()
+        ]
+
+        separator = "  •  " if template == "Executive" else " | "
+
         story.append(Paragraph(
-            escape(data["skills"]).replace("\n", "<br/>"),
+            separator.join(escape(skill) for skill in skills),
             body_style
         ))
 
@@ -657,14 +772,65 @@ def create_cv_pdf(data, template="Classic Professional"):
     return buffer
 
 
+# =========================================================
+# 8. WORD EXPORT - THREE DISTINCT TEMPLATES
+# =========================================================
+
 def create_cv_docx(data):
     data = normalize_cv_data(data)
     doc = Document()
 
-    doc.add_heading(
-        safe_text(data.get("name", "Your Name")),
-        0
-    )
+    template = data.get("template", "Classic Professional")
+
+    navy = RGBColor(36, 71, 107)
+    dusty = RGBColor(99, 141, 184)
+    grey = RGBColor(113, 128, 150)
+
+    section = doc.sections[0]
+    section.top_margin = Inches(0.65)
+    section.bottom_margin = Inches(0.65)
+    section.left_margin = Inches(0.75)
+    section.right_margin = Inches(0.75)
+
+    # HEADER
+    name = safe_text(data.get("name", "Your Name"))
+
+    if template == "Executive":
+        header_table = doc.add_table(rows=1, cols=1)
+        header_table.autofit = True
+
+        cell = header_table.cell(0, 0)
+        cell.text = ""
+
+        shading = OxmlElement("w:shd")
+        shading.set(qn("w:fill"), "24476B")
+        cell._tc.get_or_add_tcPr().append(shading)
+
+        paragraph = cell.paragraphs[0]
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+
+        run = paragraph.add_run(name)
+        run.bold = True
+        run.font.size = Pt(23)
+        run.font.color.rgb = RGBColor(255, 255, 255)
+
+        doc.add_paragraph()
+
+    elif template == "Modern Minimalist":
+        paragraph = doc.add_paragraph()
+        run = paragraph.add_run(name)
+        run.bold = True
+        run.font.size = Pt(24)
+        run.font.color.rgb = navy
+
+        paragraph.paragraph_format.space_after = Pt(2)
+
+    else:
+        paragraph = doc.add_paragraph()
+        run = paragraph.add_run(name)
+        run.bold = True
+        run.font.size = Pt(22)
+        run.font.color.rgb = navy
 
     contact = " | ".join([
         safe_text(data.get("email")),
@@ -673,19 +839,62 @@ def create_cv_docx(data):
         safe_text(data.get("linkedin"))
     ])
 
-    doc.add_paragraph(contact)
+    contact_paragraph = doc.add_paragraph(contact)
 
+    for run in contact_paragraph.runs:
+        run.font.size = Pt(9)
+        run.font.color.rgb = grey
+
+    if template == "Classic Professional":
+        p_pr = contact_paragraph._p.get_or_add_pPr()
+        borders = OxmlElement("w:pBdr")
+        bottom = OxmlElement("w:bottom")
+        bottom.set(qn("w:val"), "single")
+        bottom.set(qn("w:sz"), "12")
+        bottom.set(qn("w:color"), "24476B")
+        borders.append(bottom)
+        p_pr.append(borders)
+
+    elif template == "Modern Minimalist":
+        contact_paragraph.paragraph_format.space_after = Pt(8)
+
+    # SECTION HEADING
+    def add_heading(title):
+        paragraph = doc.add_paragraph()
+        paragraph.paragraph_format.space_before = Pt(10)
+        paragraph.paragraph_format.space_after = Pt(4)
+
+        run = paragraph.add_run(title.upper())
+        run.bold = True
+        run.font.size = Pt(10)
+
+        run.font.color.rgb = (
+            dusty if template == "Modern Minimalist" else navy
+        )
+
+        if template == "Classic Professional":
+            p_pr = paragraph._p.get_or_add_pPr()
+            borders = OxmlElement("w:pBdr")
+            bottom = OxmlElement("w:bottom")
+            bottom.set(qn("w:val"), "single")
+            bottom.set(qn("w:sz"), "5")
+            bottom.set(qn("w:color"), "A9C8E8")
+            borders.append(bottom)
+            p_pr.append(borders)
+
+    # SUMMARY
     if safe_text(data.get("summary")):
-        doc.add_heading("Professional Summary", level=2)
+        add_heading("Professional Summary")
         doc.add_paragraph(data["summary"])
 
+    # MULTIPLE ENTRIES
     for key, config in ENTRY_SECTIONS.items():
         entries = normalize_entries(data, key)
 
         if not entries:
             continue
 
-        doc.add_heading(config["title"], level=2)
+        add_heading(config["title"])
 
         for item in entries:
             lines = display_entry(item, key)
@@ -694,24 +903,41 @@ def create_cv_docx(data):
                 continue
 
             paragraph = doc.add_paragraph()
+            paragraph.paragraph_format.space_after = Pt(2)
+
             run = paragraph.add_run(lines[0])
             run.bold = True
+            run.font.size = Pt(9.5)
+            run.font.color.rgb = navy
 
             for line in lines[1:]:
-                doc.add_paragraph(line)
+                detail = doc.add_paragraph(line)
+                detail.paragraph_format.space_after = Pt(2)
 
+                for detail_run in detail.runs:
+                    detail_run.font.size = Pt(9)
+
+    # SKILLS
     if safe_text(data.get("skills")):
-        doc.add_heading("Skills", level=2)
-        doc.add_paragraph(data["skills"])
+        add_heading("Skills")
+
+        skills = [
+            skill.strip()
+            for skill in re.split(r"[,;\n]", data["skills"])
+            if skill.strip()
+        ]
+
+        doc.add_paragraph(" • ".join(skills))
 
     buffer = io.BytesIO()
     doc.save(buffer)
     buffer.seek(0)
+
     return buffer
 
 
 # =========================================================
-# 8. CV PREVIEW
+# 9. CV PREVIEW
 # =========================================================
 
 def render_cv_preview(data, template):
@@ -728,26 +954,52 @@ def render_cv_preview(data, template):
 
     if template == "Executive":
         st.markdown(f"""
-        <div style="background:#24476B;color:white;padding:25px;border-radius:10px">
+        <div style="
+            background:#24476B;
+            color:white;
+            padding:30px;
+            border-radius:8px;
+            margin-bottom:15px;
+        ">
             <h1 style="color:white;margin:0">{name}</h1>
-            <p style="color:#DCEAF7">{contact}</p>
+            <p style="color:#DCEAF7;margin-top:10px">{contact}</p>
         </div>
         """, unsafe_allow_html=True)
+
+    elif template == "Modern Minimalist":
+        st.markdown(f"""
+        <div style="
+            background:white;
+            padding:30px;
+            border-radius:8px;
+            border-left:5px solid #A9C8E8;
+            margin-bottom:15px;
+        ">
+            <h1 style="color:#24476B;margin:0">{name}</h1>
+            <p style="color:#718096;margin-top:10px">{contact}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
     else:
         st.markdown(f"""
-        <div class="cv-paper">
-            <h1 style="color:#24476B;margin-bottom:5px">{name}</h1>
-            <p>{contact}</p>
+        <div style="
+            background:white;
+            padding:25px;
+            border-radius:8px;
+            border-bottom:3px solid #24476B;
+            margin-bottom:15px;
+        ">
+            <h1 style="color:#24476B;margin:0">{name}</h1>
+            <p style="color:#718096;margin-top:10px">{contact}</p>
         </div>
         """, unsafe_allow_html=True)
 
     if safe_text(data.get("summary")):
-        st.markdown(f"""
-        <div class="cv-paper">
-            <h4 style="color:#638DB8">Professional Summary</h4>
-            <p>{escape(data["summary"]).replace(chr(10), '<br>')}</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("### PROFESSIONAL SUMMARY")
+        st.markdown(
+            f'<div class="cv-paper">{escape(data["summary"]).replace(chr(10), "<br>")}</div>',
+            unsafe_allow_html=True
+        )
 
     for key, config in ENTRY_SECTIONS.items():
         entries = normalize_entries(data, key)
@@ -755,119 +1007,172 @@ def render_cv_preview(data, template):
         if not entries:
             continue
 
-        st.markdown(
-            f"### {config['title']}"
-        )
+        st.markdown(f"### {config['title'].upper()}")
 
         for item in entries:
             lines = display_entry(item, key)
 
-            if lines:
-                title = escape(lines[0])
-                details = "<br>".join(
-                    escape(line) for line in lines[1:]
-                )
+            if not lines:
+                continue
 
-                st.markdown(f"""
-                <div class="cv-paper">
-                    <b style="color:#24476B">{title}</b>
-                    <p>{details}</p>
-                </div>
-                """, unsafe_allow_html=True)
+            title = escape(lines[0])
+            details = "<br>".join(
+                escape(line) for line in lines[1:]
+            )
+
+            if template == "Executive":
+                background = "#F2F7FC"
+                border = "1px solid #DCEAF7"
+            elif template == "Modern Minimalist":
+                background = "#FFFFFF"
+                border = "none"
+            else:
+                background = "#FFFFFF"
+                border = "1px solid #E2ECF5"
+
+            st.markdown(f"""
+            <div style="
+                background:{background};
+                border:{border};
+                border-radius:8px;
+                padding:15px;
+                margin-bottom:9px;
+            ">
+                <b style="color:#24476B">{title}</b>
+                <p style="color:#52677D;margin-bottom:0">{details}</p>
+            </div>
+            """, unsafe_allow_html=True)
 
     if safe_text(data.get("skills")):
-        st.markdown(f"""
-        <div class="cv-paper">
-            <h4 style="color:#638DB8">Skills</h4>
-            <p>{escape(data["skills"]).replace(chr(10), '<br>')}</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("### SKILLS")
 
-
-# =========================================================
-# 9. MULTIPLE ENTRY FORM
-# =========================================================
-
-def render_multiple_entries(key, existing_entries):
-    config = ENTRY_SECTIONS[key]
-    title = config["title"]
-
-    if key not in st.session_state:
-        st.session_state[key] = [
-            dict(item) for item in existing_entries
+        skills = [
+            skill.strip()
+            for skill in re.split(r"[,;\n]", data["skills"])
+            if skill.strip()
         ]
 
-    entries = st.session_state[key]
+        separator = "  •  " if template == "Executive" else " | "
 
-    st.subheader(title)
+        st.markdown(
+            separator.join(escape(skill) for skill in skills)
+        )
 
+
+# =========================================================
+# 10. MULTIPLE ENTRY BUILDER
+# =========================================================
+
+def initialize_builder():
+    if st.session_state.builder_initialized:
+        return
+
+    data = normalize_cv_data(st.session_state.cv_data)
+    token = st.session_state.builder_token
+
+    draft = {
+        "name": safe_text(data.get("name")),
+        "email": safe_text(data.get("email")),
+        "phone": safe_text(data.get("phone")),
+        "location": safe_text(data.get("location")),
+        "linkedin": safe_text(data.get("linkedin")),
+        "language": data.get("language", "English"),
+        "summary": safe_text(data.get("summary")),
+        "skills": safe_text(data.get("skills"))
+    }
+
+    for key, config in ENTRY_SECTIONS.items():
+        draft[key] = [
+            {
+                field: safe_text(item.get(field))
+                for field, _ in config["fields"]
+            }
+            for item in data.get(key, [])
+        ]
+
+    if not draft["experience"]:
+        draft["experience"] = [{}]
+
+    if not draft["education"]:
+        draft["education"] = [{}]
+
+    if not draft["organization"]:
+        draft["organization"] = [{}]
+
+    if not draft["certifications"]:
+        draft["certifications"] = [{}]
+
+    if not draft["projects"]:
+        draft["projects"] = [{}]
+
+    st.session_state.builder_draft = draft
+    st.session_state.builder_template = (
+        data.get("template", "Classic Professional")
+    )
+
+    st.session_state.builder_initialized = True
+
+
+def render_entry_section(key):
+    config = ENTRY_SECTIONS[key]
+    draft = st.session_state.builder_draft
+    entries = draft[key]
+
+    st.subheader(config["title"])
     st.caption(
-        f"You can add multiple {title.lower()} entries."
+        f"Add as many {config['title'].lower()} entries as you need."
     )
 
     for index, item in enumerate(entries):
         with st.container(border=True):
-            st.markdown(f"**{title} {index + 1}**")
+            st.markdown(f"**{config['title']} {index + 1}**")
 
-            for field_key, field_label in config["fields"]:
-                widget_key = f"{key}_{index}_{field_key}"
+            for field, label in config["fields"]:
+                widget_key = (
+                    f"builder_{st.session_state.builder_token}_"
+                    f"{key}_{index}_{field}"
+                )
 
-                if widget_key not in st.session_state:
-                    st.session_state[widget_key] = safe_text(
-                        item.get(field_key, "")
-                    )
+                current_value = safe_text(item.get(field, ""))
 
-                if field_key in config["multiline"]:
-                    st.text_area(
-                        field_label,
+                if field in config["multiline"]:
+                    value = st.text_area(
+                        label,
+                        value=current_value,
                         key=widget_key,
                         height=100
                     )
                 else:
-                    st.text_input(
-                        field_label,
+                    value = st.text_input(
+                        label,
+                        value=current_value,
                         key=widget_key
                     )
 
-            if st.button(
-                f"Remove {title} {index + 1}",
-                key=f"remove_{key}_{index}"
-            ):
-                for field_key, _ in config["fields"]:
-                    widget_key = f"{key}_{index}_{field_key}"
-                    st.session_state.pop(widget_key, None)
+                item[field] = value
 
+            if st.button(
+                f"Remove {config['title']} {index + 1}",
+                key=(
+                    f"remove_{st.session_state.builder_token}_"
+                    f"{key}_{index}"
+                )
+            ):
                 entries.pop(index)
-                st.session_state[key] = entries
                 st.rerun()
 
     if st.button(
-        f"+ Add {title}",
-        key=f"add_{key}"
+        f"+ Add {config['title']}",
+        key=f"add_{st.session_state.builder_token}_{key}"
     ):
         entries.append({})
-        st.session_state[key] = entries
         st.rerun()
 
-    result = []
-
-    for index, item in enumerate(entries):
-        new_item = {}
-
-        for field_key, _ in config["fields"]:
-            widget_key = f"{key}_{index}_{field_key}"
-            new_item[field_key] = st.session_state.get(
-                widget_key,
-                item.get(field_key, "")
-            )
-
-        result.append(new_item)
-
-    return result
+    draft[key] = entries
 
 
 # =========================================================
-# 10. HOME
+# 11. HOME
 # =========================================================
 
 if st.session_state.page == "home":
@@ -890,6 +1195,7 @@ if st.session_state.page == "home":
             type="primary",
             use_container_width=True
         ):
+            reset_builder()
             navigate("builder")
             st.rerun()
 
@@ -952,7 +1258,7 @@ if st.session_state.page == "home":
 
 
 # =========================================================
-# 11. FEATURES
+# 12. FEATURES
 # =========================================================
 
 elif st.session_state.page == "features":
@@ -960,10 +1266,26 @@ elif st.session_state.page == "features":
     st.title("Explore BloomCV Features")
 
     details = [
-        ("📝 CV Builder", "Create a professional CV with multiple entries for work, education, organizations, certifications, and projects."),
-        ("🤖 ATS Checker", "Analyze CV content, sections, contact details, and job keywords."),
-        ("🎯 Job Matcher", "Compare your CV against a job description."),
-        ("💾 My CV", "Save, revisit, edit, and manage your CV documents.")
+        (
+            "📝 CV Builder",
+            "Create a professional CV with multiple entries for work, education, organizations, certifications, and projects."
+        ),
+        (
+            "🎨 CV Templates",
+            "Choose Classic Professional, Modern Minimalist, or Executive designs."
+        ),
+        (
+            "🤖 ATS Checker",
+            "Analyze CV content, sections, contact details, and job keywords."
+        ),
+        (
+            "🎯 Job Matcher",
+            "Compare your CV against a job description."
+        ),
+        (
+            "💾 My CV",
+            "Save, revisit, edit, and manage your CV documents."
+        )
     ]
 
     for title, description in details:
@@ -974,125 +1296,131 @@ elif st.session_state.page == "features":
         </div>
         """, unsafe_allow_html=True)
 
-    st.info("BloomCV provides preliminary CV analysis, not official ATS results.")
+    st.info(
+        "BloomCV provides preliminary CV analysis, not official ATS results."
+    )
 
 
 # =========================================================
-# 12. CREATE / EDIT CV
+# 13. CREATE AND EDIT CV
 # =========================================================
 
 elif st.session_state.page == "builder":
 
-    editing_id = st.session_state.editing_cv_id
+    initialize_builder()
 
-    existing = normalize_cv_data(
-        st.session_state.cv_data if editing_id else {}
-    )
+    draft = st.session_state.builder_draft
+    editing_id = st.session_state.editing_cv_id
+    token = st.session_state.builder_token
 
     st.title("Create Your CV")
 
     if editing_id:
         st.info("Editing an existing CV. Your saved information has been loaded.")
     else:
-        st.write("Complete the sections below to build your professional CV.")
-
-    # PERSONAL INFORMATION
+        st.write(
+            "Complete the sections below to build your professional CV."
+        )
 
     st.subheader("Personal Information")
 
     c1, c2 = st.columns(2)
 
     with c1:
-        name = st.text_input(
+        draft["name"] = st.text_input(
             "Full Name",
-            value=existing.get("name", "")
+            value=draft["name"],
+            key=f"name_{token}"
         )
 
-        email = st.text_input(
+        draft["email"] = st.text_input(
             "Email Address",
-            value=existing.get("email", "")
+            value=draft["email"],
+            key=f"email_{token}"
         )
 
-        phone = st.text_input(
+        draft["phone"] = st.text_input(
             "Phone Number",
-            value=existing.get("phone", "")
+            value=draft["phone"],
+            key=f"phone_{token}"
         )
 
     with c2:
-        location = st.text_input(
+        draft["location"] = st.text_input(
             "Location",
-            value=existing.get("location", "")
+            value=draft["location"],
+            key=f"location_{token}"
         )
 
-        linkedin = st.text_input(
+        draft["linkedin"] = st.text_input(
             "LinkedIn / Portfolio URL",
-            value=existing.get("linkedin", "")
+            value=draft["linkedin"],
+            key=f"linkedin_{token}"
         )
 
         languages = ["English", "Indonesian"]
-        saved_language = existing.get("language", "English")
+        saved_language = draft["language"]
 
-        language = st.selectbox(
+        draft["language"] = st.selectbox(
             "CV Language",
             languages,
             index=languages.index(saved_language)
-            if saved_language in languages else 0
+            if saved_language in languages else 0,
+            key=f"language_{token}"
         )
 
     st.divider()
-
-    # SUMMARY
 
     st.subheader("Professional Summary")
 
-    summary = st.text_area(
+    draft["summary"] = st.text_area(
         "Write a short professional introduction",
-        value=existing.get("summary", ""),
+        value=draft["summary"],
         height=120,
-        key="builder_summary"
+        key=f"summary_{token}"
     )
 
     st.divider()
 
-    # MULTIPLE ENTRY SECTIONS
-
-    entry_data = {}
-
     for key in ENTRY_SECTIONS:
-        entry_data[key] = render_multiple_entries(
-            key,
-            existing.get(key, [])
-        )
+        render_entry_section(key)
         st.divider()
-
-    # SKILLS
 
     st.subheader("Skills")
 
-    skills = st.text_area(
+    draft["skills"] = st.text_area(
         "List your technical and soft skills",
-        value=existing.get("skills", ""),
+        value=draft["skills"],
         height=100,
-        key="builder_skills"
+        key=f"skills_{token}"
     )
 
-    template_options = [
-        "Classic Professional",
-        "Modern Minimalist",
-        "Executive"
-    ]
-
-    saved_template = existing.get(
-        "template",
-        "Classic Professional"
-    )
+    st.subheader("Choose Your CV Template")
 
     template = st.selectbox(
-        "Choose CV Template",
-        template_options,
-        index=template_options.index(saved_template)
-        if saved_template in template_options else 0
+        "CV Design",
+        TEMPLATES,
+        index=TEMPLATES.index(
+            st.session_state.builder_template
+        ) if st.session_state.builder_template in TEMPLATES else 0,
+        key=f"template_{token}"
     )
+
+    st.session_state.builder_template = template
+
+    template_descriptions = {
+        "Classic Professional": (
+            "Formal and structured. Suitable for corporate applications."
+        ),
+        "Modern Minimalist": (
+            "Clean typography, subtle accents, and generous whitespace."
+        ),
+        "Executive": (
+            "Premium navy header and highlighted experience sections."
+        )
+    }
+
+    st.caption(template_descriptions[template])
 
     st.divider()
 
@@ -1102,46 +1430,56 @@ elif st.session_state.page == "builder":
         use_container_width=True
     ):
         data = {
-            "name": name,
-            "email": email,
-            "phone": phone,
-            "location": location,
-            "linkedin": linkedin,
-            "language": language,
-            "summary": summary,
-            "skills": skills,
+            "name": draft["name"],
+            "email": draft["email"],
+            "phone": draft["phone"],
+            "location": draft["location"],
+            "linkedin": draft["linkedin"],
+            "language": draft["language"],
+            "summary": draft["summary"],
+            "skills": draft["skills"],
             "template": template
         }
 
-        data.update(entry_data)
+        for key, config in ENTRY_SECTIONS.items():
+            valid_entries = []
+
+            for item in draft[key]:
+                cleaned = {
+                    field: safe_text(item.get(field))
+                    for field, _ in config["fields"]
+                }
+
+                if any(cleaned.values()):
+                    valid_entries.append(cleaned)
+
+            data[key] = valid_entries
 
         st.session_state.cv_data = data
         st.success("Your CV has been generated!")
         st.rerun()
 
-    # PREVIEW AND SAVE
-
+    # PREVIEW
     if st.session_state.cv_data:
 
         data = normalize_cv_data(st.session_state.cv_data)
+        selected_template = data.get(
+            "template", "Classic Professional"
+        )
 
         st.divider()
         st.subheader("CV Preview")
+        st.caption(f"Selected template: {selected_template}")
 
-        render_cv_preview(
-            data,
-            data.get("template", "Classic Professional")
-        )
+        render_cv_preview(data, selected_template)
 
+        st.divider()
         st.subheader("Download Your CV")
 
         d1, d2 = st.columns(2)
 
         with d1:
-            pdf = create_cv_pdf(
-                data,
-                data.get("template")
-            )
+            pdf = create_cv_pdf(data, selected_template)
 
             st.download_button(
                 "Download PDF",
@@ -1152,11 +1490,11 @@ elif st.session_state.page == "builder":
             )
 
         with d2:
-            docx = create_cv_docx(data)
+            word = create_cv_docx(data)
 
             st.download_button(
                 "Download Word",
-                data=docx,
+                data=word,
                 file_name="BloomCV.docx",
                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 use_container_width=True
@@ -1174,7 +1512,7 @@ elif st.session_state.page == "builder":
         cv_title = st.text_input(
             "CV Name",
             value=default_title or "My CV",
-            key=f"cv_title_{editing_id or 'new'}"
+            key=f"cv_title_{token}"
         )
 
         if editing_id:
@@ -1189,17 +1527,14 @@ elif st.session_state.page == "builder":
                 else:
                     update_cv(editing_id, cv_title, data)
 
-                    st.session_state.editing_cv_id = None
-                    st.session_state.editing_title = ""
-                    st.session_state.selected_cv = None
-
+                    reset_builder()
                     st.success("CV updated successfully!")
+                    navigate("mycv")
                     st.rerun()
 
             if st.button("Cancel Editing"):
-                st.session_state.editing_cv_id = None
-                st.session_state.editing_title = ""
-                st.session_state.cv_data = {}
+                reset_builder()
+                navigate("mycv")
                 st.rerun()
 
         else:
@@ -1214,17 +1549,18 @@ elif st.session_state.page == "builder":
                 else:
                     save_cv(cv_title, data)
                     st.success("CV saved successfully!")
-                    st.rerun()
 
 
 # =========================================================
-# 13. ATS CHECKER
+# 14. ATS CHECKER
 # =========================================================
 
 elif st.session_state.page == "ats":
 
     st.title("ATS Checker")
-    st.write("Review your CV and identify areas that may need improvement.")
+    st.write(
+        "Review your CV and identify areas that may need improvement."
+    )
 
     uploaded = st.file_uploader(
         "Upload your CV",
@@ -1246,18 +1582,32 @@ elif st.session_state.page == "ats":
             text = extract_uploaded_text(uploaded)
 
             if not text.strip():
-                st.error("Could not extract text. Scanned PDFs may require OCR.")
+                st.error(
+                    "Could not extract text. Scanned PDFs may require OCR."
+                )
 
             else:
                 lower = text.lower()
 
                 sections = {
-                    "Professional Summary": ["summary", "profile", "about me"],
-                    "Work Experience": ["experience", "employment", "work history"],
-                    "Education": ["education", "academic", "university"],
-                    "Skills": ["skills", "technical skills", "competencies"],
-                    "Certifications": ["certification", "certifications"],
-                    "Projects": ["projects", "project experience"]
+                    "Professional Summary": [
+                        "summary", "profile", "about me"
+                    ],
+                    "Work Experience": [
+                        "experience", "employment", "work history"
+                    ],
+                    "Education": [
+                        "education", "academic", "university"
+                    ],
+                    "Skills": [
+                        "skills", "technical skills", "competencies"
+                    ],
+                    "Certifications": [
+                        "certification", "certifications"
+                    ],
+                    "Projects": [
+                        "projects", "project experience"
+                    ]
                 }
 
                 results = {
@@ -1277,7 +1627,9 @@ elif st.session_state.page == "ats":
 
                 word_count = len(text.split())
 
-                section_score = sum(results.values()) / len(results) * 60
+                section_score = (
+                    sum(results.values()) / len(results) * 60
+                )
 
                 contact_score = (
                     (20 if email_found else 0) +
@@ -1298,9 +1650,13 @@ elif st.session_state.page == "ats":
                 st.subheader("Analysis Results")
 
                 a, b, c = st.columns(3)
+
                 a.metric("Preliminary Score", f"{total_score}/100")
                 b.metric("Word Count", word_count)
-                c.metric("Sections Found", f"{sum(results.values())}/{len(sections)}")
+                c.metric(
+                    "Sections Found",
+                    f"{sum(results.values())}/{len(sections)}"
+                )
 
                 st.progress(total_score / 100)
 
@@ -1325,7 +1681,9 @@ elif st.session_state.page == "ats":
                 elif word_count > 900:
                     st.warning("Consider making your CV more concise.")
                 else:
-                    st.success("Your CV length is within the suggested range.")
+                    st.success(
+                        "Your CV length is within the suggested range."
+                    )
 
                 if job_description.strip():
                     jd_words = set(re.findall(
@@ -1355,13 +1713,22 @@ elif st.session_state.page == "ats":
                     )
 
                     st.subheader("Job Description Keywords")
-                    st.metric("Keyword Overlap", f"{keyword_score:.1f}%")
+                    st.metric(
+                        "Keyword Overlap",
+                        f"{keyword_score:.1f}%"
+                    )
 
                     st.write("**Matched keywords:**")
-                    st.write(", ".join(sorted(matched)) or "No matches found.")
+                    st.write(
+                        ", ".join(sorted(matched))
+                        or "No matches found."
+                    )
 
                     st.write("**Potentially missing keywords:**")
-                    st.write(", ".join(sorted(missing)) or "No major missing terms detected.")
+                    st.write(
+                        ", ".join(sorted(missing))
+                        or "No major missing terms detected."
+                    )
 
                 st.info(
                     "This is a rule-based preliminary assessment, "
@@ -1370,12 +1737,13 @@ elif st.session_state.page == "ats":
 
 
 # =========================================================
-# 14. JOB MATCHER
+# 15. JOB MATCHER
 # =========================================================
 
 elif st.session_state.page == "matcher":
 
     st.title("Job Matcher")
+
     st.write(
         "Compare your CV with a job description to identify "
         "relevant and potentially missing qualifications."
@@ -1398,13 +1766,17 @@ elif st.session_state.page == "matcher":
     if st.button("Match My CV", type="primary"):
 
         if uploaded is None or not job_description.strip():
-            st.warning("Please upload your CV and enter a job description.")
+            st.warning(
+                "Please upload your CV and enter a job description."
+            )
 
         else:
             cv_text = extract_uploaded_text(uploaded).lower()
 
             if not cv_text.strip():
-                st.error("Could not extract CV text. Scanned PDFs may require OCR.")
+                st.error(
+                    "Could not extract CV text. Scanned PDFs may require OCR."
+                )
 
             else:
                 stopwords = {
@@ -1475,13 +1847,13 @@ elif st.session_state.page == "matcher":
                     }
 
                 relevant_count = sum(
-                    len(x["relevant"])
-                    for x in skill_results.values()
+                    len(item["relevant"])
+                    for item in skill_results.values()
                 )
 
                 found_count = sum(
-                    len(x["found"])
-                    for x in skill_results.values()
+                    len(item["found"])
+                    for item in skill_results.values()
                 )
 
                 skill_score = (
@@ -1503,6 +1875,7 @@ elif st.session_state.page == "matcher":
                     st.write(f"**Company:** {company}")
 
                 a, b, c = st.columns(3)
+
                 a.metric("Overall Match", f"{overall_score}%")
                 b.metric("Keyword Match", f"{keyword_score:.1f}%")
                 c.metric("Skill Match", f"{skill_score:.1f}%")
@@ -1528,13 +1901,15 @@ elif st.session_state.page == "matcher":
                         st.write("**Skills in job description:**")
                         st.write(
                             ", ".join(result["relevant"])
-                            if result["relevant"] else "No relevant skills found."
+                            if result["relevant"]
+                            else "No relevant skills found."
                         )
 
                         st.write("**Skills found in your CV:**")
                         st.write(
                             ", ".join(result["found"])
-                            if result["found"] else "No matches found."
+                            if result["found"]
+                            else "No matches found."
                         )
 
                 st.subheader("Recommendations")
@@ -1563,19 +1938,23 @@ elif st.session_state.page == "matcher":
 
 
 # =========================================================
-# 15. MY CV
+# 16. MY CV
 # =========================================================
 
 elif st.session_state.page == "mycv":
 
     st.title("My CV")
-    st.write("Your personal space to manage the CV documents you have saved.")
+
+    st.write(
+        "Your personal space to manage the CV documents you have saved."
+    )
 
     records = get_cvs()
 
     st.metric("Saved CV Documents", len(records))
 
     if not records:
+
         st.markdown("""
         <div class="feature-card">
             <h2>📄</h2>
@@ -1588,10 +1967,12 @@ elif st.session_state.page == "mycv":
         """, unsafe_allow_html=True)
 
         if st.button("Create Your First CV", type="primary"):
+            reset_builder()
             navigate("builder")
             st.rerun()
 
     else:
+
         st.markdown("### Your CV Collection")
 
         for record in records:
@@ -1629,11 +2010,9 @@ elif st.session_state.page == "mycv":
                         key=f"edit_{cv_id}",
                         use_container_width=True
                     ):
-                        st.session_state.cv_data = normalize_cv_data(data)
-                        st.session_state.editing_cv_id = cv_id
-                        st.session_state.editing_title = title
+                        reset_builder(data, cv_id, title)
                         st.session_state.selected_cv = None
-                        st.session_state.page = "builder"
+                        navigate("builder")
                         st.rerun()
 
                 with c4:
@@ -1646,7 +2025,10 @@ elif st.session_state.page == "mycv":
                         st.rerun()
 
                 if st.session_state.confirm_delete == cv_id:
-                    st.warning(f"Are you sure you want to delete '{title}'?")
+
+                    st.warning(
+                        f"Are you sure you want to delete '{title}'?"
+                    )
 
                     x, y = st.columns(2)
 
@@ -1685,17 +2067,20 @@ elif st.session_state.page == "mycv":
                     json.loads(selected[2])
                 )
 
-                render_cv_preview(
-                    saved_data,
-                    saved_data.get("template", "Classic Professional")
+                saved_template = saved_data.get(
+                    "template", "Classic Professional"
                 )
+
+                st.caption(f"Template: {saved_template}")
+
+                render_cv_preview(saved_data, saved_template)
 
                 x, y = st.columns(2)
 
                 with x:
                     pdf = create_cv_pdf(
                         saved_data,
-                        saved_data.get("template")
+                        saved_template
                     )
 
                     st.download_button(
@@ -1707,11 +2092,11 @@ elif st.session_state.page == "mycv":
                     )
 
                 with y:
-                    docx = create_cv_docx(saved_data)
+                    word = create_cv_docx(saved_data)
 
                     st.download_button(
                         "Download Word",
-                        data=docx,
+                        data=word,
                         file_name="BloomCV_Saved.docx",
                         mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         use_container_width=True
@@ -1731,7 +2116,7 @@ elif st.session_state.page == "mycv":
 
 
 # =========================================================
-# 16. FOOTER
+# 17. FOOTER
 # =========================================================
 
 st.markdown("""
