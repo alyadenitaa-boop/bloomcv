@@ -1514,14 +1514,16 @@ if st.session_state.page == "home":
         ("💾", "My CV", "Save, edit, and manage your CV documents.")
     ]
 
+    # Build compact HTML without leading indentation. This prevents
+    # Markdown from interpreting indented child tags as a code block.
     feature_cards_html = "".join(
-        f"""
-        <div class="home-feature-card">
-            <div class="feature-icon">{item[0]}</div>
-            <h3>{item[1]}</h3>
-            <p>{item[2]}</p>
-        </div>
-        """
+        (
+            '<div class="home-feature-card">'
+            f'<div class="feature-icon">{item[0]}</div>'
+            f'<h3>{item[1]}</h3>'
+            f'<p>{item[2]}</p>'
+            '</div>'
+        )
         for item in features
     )
 
