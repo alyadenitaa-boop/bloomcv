@@ -29,7 +29,7 @@ from PIL import Image as PILImage
 # =========================================================
 
 st.set_page_config(
-    page_title="BloomCV | Build Your Future",
+    page_title="BloomCV - Free CV Maker & AI Resume Builder",
     page_icon="🌸",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -265,6 +265,10 @@ def render_auth_screen():
       <div style="font-size:48px">🌸</div>
       <h1 style="color:#24476B;margin-bottom:4px">Welcome to BloomCV</h1>
       <p style="color:#718096">Build your future, one CV at a time.</p>
+      <p style="color:#718096;max-width:680px;margin:12px auto 0;line-height:1.7">
+        BloomCV is a free online CV maker that helps you create professional,
+        ATS-friendly resumes with AI-powered writing assistance and customizable templates.
+      </p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1407,6 +1411,13 @@ if st.session_state.page == "home":
         </p>
     </div>
     """, unsafe_allow_html=True)
+
+    st.markdown(
+        "BloomCV is a free online CV maker and AI resume builder. "
+        "Create a professional, ATS-friendly CV, improve your writing with AI, "
+        "check your resume, and compare it with job descriptions.",
+        help="Create and manage your professional CV with BloomCV."
+    )
 
     c1, c2 = st.columns(2)
 
