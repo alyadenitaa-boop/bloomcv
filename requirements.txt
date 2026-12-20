@@ -1,4 +1,3 @@
-
 streamlit>=1.39.0
 pandas
 reportlab
@@ -6,3 +5,4 @@ python-docx
 Pillow
 pypdf
 google-genai
+supabase>=2.0.0
